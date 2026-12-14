@@ -1,23 +1,22 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { COLOR, formatLongDay, monthRuns } from '@/components/reports/common'
+import {
+  formatOwed,
+  owedMonthCount,
+  rowTint,
+  SEVERE_MONTHS,
+  WARNING_MONTHS,
+} from '@/components/reports/defaulters'
 import type { CurrencyCode } from '@/lib/enums'
-import type { DefaultersReport, OwedAmount } from '@/lib/services/defaulters-report'
-import { formatCurrency, formatDay, intlLocale } from '@/lib/utils'
+import type { DefaultersReport } from '@/lib/services/defaulters-report'
+import { intlLocale } from '@/lib/utils'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
-import { COLOR, layoutStyles, monthRuns, PageFooter, PageHeader } from './layout'
+import { layoutStyles, PageFooter, PageHeader } from './layout'
 
 // Rendered on the server by /reports/defaulters. Only react-pdf primitives
-// here: no DOM, no Tailwind.
-
-/** From this many overdue months a row is tinted amber, like the treasurer's sheet. */
-const WARNING_MONTHS = 2
-/** From this many, red. */
-const SEVERE_MONTHS = 3
-
-const TINT = {
-  warning: '#fef3c7',
-  severe: '#fee2e2',
-}
+// here: no DOM, no Tailwind. The image (../image/defaulters-report.tsx) has
+// the same contents: change one, change the other.
 
 const COLUMN = {
   house: 56,
@@ -61,12 +60,6 @@ const styles = StyleSheet.create({
   note: { fontSize: 7.5, color: COLOR.muted, marginTop: 4 },
 })
 
-function rowTint(months: number): string | undefined {
-  if (months >= SEVERE_MONTHS) return TINT.severe
-  if (months >= WARNING_MONTHS) return TINT.warning
-  return undefined
-}
-
 interface DefaultersReportDocumentProps {
   report: DefaultersReport
   residentialName: string
@@ -90,19 +83,13 @@ export function DefaultersReportDocument({
   generatedAt,
 }: DefaultersReportDocumentProps) {
   const locale = { locale: language }
-  const asOf = m.reports_defaulters_as_of({ date: formatDay(report.today, language) }, locale)
+  const today = formatLongDay(report.today, language)
   const periodNames = report.periods.map((period) => period.name).join(', ')
-  const owedMonths = report.defaulters.reduce((count, house) => count + house.months.length, 0)
-
-  // Amounts in another currency than the HOA's carry its code; several are added with "+".
-  const money = (owed: OwedAmount[]) =>
-    owed
-      .map((amount) => formatCurrency(amount.total, amount.currency, { home: currency, locale: language }))
-      .join(' + ')
+  const owedMonths = owedMonthCount(report)
 
   return (
     <Document
-      title={m.reports_defaulters_document_title({ date: formatDay(report.today, language) }, locale)}
+      title={m.reports_defaulters_document_title({ date: today }, locale)}
       author={residentialName}
       creator="Vecora"
       producer="Vecora"
@@ -113,7 +100,7 @@ export function DefaultersReportDocument({
           residentialName={residentialName}
           logo={logo}
           subtitle={m.reports_defaulters_title({}, locale)}
-          aside={asOf}
+          aside={today}
         />
 
         <View style={styles.section}>
@@ -171,7 +158,7 @@ export function DefaultersReportDocument({
                     {String(house.months.length)}
                   </Text>
                   <Text style={[styles.cell, { width: COLUMN.amount, textAlign: 'right' }]}>
-                    {money(house.owed)}
+                    {formatOwed(house.owed, currency, language)}
                   </Text>
                 </View>
               )
@@ -183,7 +170,7 @@ export function DefaultersReportDocument({
                 {String(owedMonths)}
               </Text>
               <Text style={[styles.cell, { width: COLUMN.amount, textAlign: 'right' }]}>
-                {money(report.totals)}
+                {formatOwed(report.totals, currency, language)}
               </Text>
             </View>
 

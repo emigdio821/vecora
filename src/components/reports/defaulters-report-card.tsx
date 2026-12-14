@@ -1,4 +1,10 @@
-import { IconDownload, IconReportMoney } from '@tabler/icons-react'
+import {
+  IconChevronDown,
+  IconDownload,
+  IconFileTypePdf,
+  IconPhoto,
+  IconReportMoney,
+} from '@tabler/icons-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useId, useMemo, useState } from 'react'
@@ -13,6 +19,7 @@ import {
   CardPanel,
 } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from '@/components/ui/menu'
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toastManager } from '@/components/ui/toast'
 import { useToday } from '@/hooks/use-today'
@@ -22,16 +29,32 @@ import { periodsQueryOptions } from '@/tanstack-queries/presidency'
 import { downloadReport } from './download'
 import { NoReportDatesPicker } from './financial-report-cards'
 
-/** No period in the URL: every period that has started, which the PDF then says. */
-function downloadDefaultersReport({ periodIds, allPeriods }: { periodIds: string[]; allPeriods: boolean }) {
+type ReportFormat = 'pdf' | 'png'
+
+const CONTENT_TYPE: Record<ReportFormat, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+}
+
+interface DownloadInput {
+  periodIds: string[]
+  allPeriods: boolean
+  format: ReportFormat
+}
+
+/** No period in the URL: every period that has started. No format: the PDF. */
+function downloadDefaultersReport(input: DownloadInput) {
   const params = new URLSearchParams()
-  if (!allPeriods) {
-    for (const id of periodIds) {
+  if (!input.allPeriods) {
+    for (const id of input.periodIds) {
       params.append('period', id)
     }
   }
+  if (input.format === 'png') {
+    params.set('format', 'png')
+  }
   const query = params.size > 0 ? `?${params}` : ''
-  return downloadReport(`/reports/defaulters${query}`, 'application/pdf')
+  return downloadReport(`/reports/defaulters${query}`, CONTENT_TYPE[input.format])
 }
 
 /**
@@ -134,16 +157,33 @@ export function DefaultersReportCard() {
             )}
           </Field>
 
-          <Button
-            loading={mutation.isPending}
-            disabled={mutation.isPending || !canDownload}
-            onClick={() => {
-              mutation.mutate({ periodIds: selected, allPeriods })
-            }}
-          >
-            <IconDownload />
-            {m.reports_download_pdf()}
-          </Button>
+          <Menu>
+            <MenuTrigger
+              render={<Button loading={mutation.isPending} disabled={mutation.isPending || !canDownload} />}
+            >
+              <IconDownload />
+              {m.reports_download()}
+              <IconChevronDown />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem
+                onClick={() => {
+                  mutation.mutate({ periodIds: selected, allPeriods, format: 'pdf' })
+                }}
+              >
+                <IconFileTypePdf />
+                {m.reports_format_pdf()}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  mutation.mutate({ periodIds: selected, allPeriods, format: 'png' })
+                }}
+              >
+                <IconPhoto />
+                {m.reports_format_image()}
+              </MenuItem>
+            </MenuPopup>
+          </Menu>
         </CardPanel>
       </Card>
     </CardFrame>

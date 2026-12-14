@@ -14,7 +14,11 @@ export const reportRangeSchema = z
 
 export type ReportRange = z.infer<typeof reportRangeSchema>
 
-/** The periods of the defaulters report, from the URL (?period=, repeated). None: every period. */
+/**
+ * The defaulters report's URL: the periods (?period=, repeated; none is every
+ * period) and the file (?format=png for the image; the PDF otherwise).
+ */
 export const defaultersReportSchema = z.object({
   periodIds: z.array(z.uuid({ error: () => m.reports_invalid_periods() })),
+  format: z.enum(['pdf', 'png'], { error: () => m.reports_invalid_format() }).default('pdf'),
 })

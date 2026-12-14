@@ -3,17 +3,12 @@ import interRegularUrl from '@fontsource/inter/files/inter-latin-400-normal.woff
 import interSemiBoldItalicUrl from '@fontsource/inter/files/inter-latin-600-italic.woff?inline'
 import interSemiBoldUrl from '@fontsource/inter/files/inter-latin-600-normal.woff?inline'
 import { Font, Image, StyleSheet, Text, View } from '@react-pdf/renderer'
-import { addMonths, format, parseISO } from 'date-fns'
-import { capitalize, dateLocale, formatMonth, ISO_DAY, intlLocale } from '@/lib/utils'
+import { COLOR, formatGeneratedAt } from '@/components/reports/common'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
 
-// What every PDF shares: fonts, colors, page margins, the header and footer
-// repeated on each page, and how houses and months read. Only react-pdf
-// primitives here: no DOM, no Tailwind.
-
-/** The server may run in UTC; documents are read, and dated, in the residential's time. */
-export const RESIDENTIAL_TIME_ZONE = 'America/Mexico_City'
+// What every PDF shares: fonts, page margins, and the header and footer
+// repeated on each page. Only react-pdf primitives here: no DOM, no Tailwind.
 
 // Inter, like the app. The app's variable woff2 would render every weight as
 // regular here, so this uses the static woff files, bundled as data URLs;
@@ -97,17 +92,6 @@ export function measureText(text: string, fontWeight: 400 | 600, fontSize: numbe
   return (font.layout(text).advanceWidth / font.unitsPerEm) * fontSize
 }
 
-export const COLOR = {
-  text: '#111827',
-  muted: '#6b7280',
-  border: '#e5e7eb',
-  panel: '#f9fafb',
-  income: '#15803d',
-  expense: '#b91c1c',
-  /** A balance below zero, like the app's balance. */
-  destructive: '#b91c1c',
-}
-
 export const layoutStyles = StyleSheet.create({
   page: {
     paddingTop: 84,
@@ -147,55 +131,6 @@ export const layoutStyles = StyleSheet.create({
     color: COLOR.muted,
   },
 })
-
-/**
- * "2 de Octubre de 2026 a las 3:15 p.m.", months capitalized like the rest of
- * the app. Intl puts a narrow no-break space (U+202F) before "p.m.", which the
- * PDF font has no glyph for, so every space becomes a plain one.
- */
-function formatGeneratedAt(date: Date, language: Locale): string {
-  return new Intl.DateTimeFormat(intlLocale(language), {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    timeZone: RESIDENTIAL_TIME_ZONE,
-  })
-    .formatToParts(date)
-    .map((part) => (part.type === 'month' ? capitalize(part.value) : part.value))
-    .join('')
-    .replace(/\s/g, ' ')
-}
-
-/** House numbers in reading order: "B3" before "B10". */
-export function byHouse(a: string, b: string): number {
-  return a.localeCompare(b, 'es', { numeric: true })
-}
-
-/**
- * Sorted fee months as runs: "Enero – Julio 2026, Septiembre 2026" instead of
- * nine month names in a row.
- */
-export function monthRuns(months: string[], language: Locale): string {
-  const runs: { first: string; last: string }[] = []
-  for (const month of months) {
-    const run = runs.at(-1)
-    if (run && format(addMonths(parseISO(run.last), 1), ISO_DAY) === month) {
-      run.last = month
-    } else {
-      runs.push({ first: month, last: month })
-    }
-  }
-
-  return runs
-    .map(({ first, last }) => {
-      if (first === last) return formatMonth(first, language)
-      const firstLabel =
-        first.slice(0, 4) === last.slice(0, 4)
-          ? format(parseISO(first), 'MMMM', { locale: dateLocale(language) })
-          : formatMonth(first, language)
-      return `${firstLabel} – ${formatMonth(last, language)}`
-    })
-    .join(', ')
-}
 
 interface PageHeaderProps {
   residentialName: string

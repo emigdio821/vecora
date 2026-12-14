@@ -1,11 +1,12 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import { endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
+import { byHouse, COLOR, monthRuns } from '@/components/reports/common'
 import type { CurrencyCode } from '@/lib/enums'
 import type { CurrencyTotals, FinancialReport } from '@/lib/services/financial-report'
 import { formatCurrency, formatDay, formatMonth, ISO_DAY, intlLocale } from '@/lib/utils'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
-import { byHouse, COLOR, layoutStyles, monthRuns, PageFooter, PageHeader } from './layout'
+import { layoutStyles, PageFooter, PageHeader } from './layout'
 
 // Rendered on the server by /reports/pdf. Only react-pdf primitives here: no
 // DOM, no Tailwind.

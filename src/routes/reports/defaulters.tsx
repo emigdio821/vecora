@@ -1,7 +1,9 @@
 import { renderToBuffer } from '@react-pdf/renderer'
 import { createFileRoute } from '@tanstack/react-router'
+import { RESIDENTIAL_TIME_ZONE } from '@/components/reports/common'
+import { renderDefaultersReportImage } from '@/components/reports/image/defaulters-report'
 import { DefaultersReportDocument } from '@/components/reports/pdf/defaulters-report'
-import { preparePdfFonts, RESIDENTIAL_TIME_ZONE } from '@/components/reports/pdf/layout'
+import { preparePdfFonts } from '@/components/reports/pdf/layout'
 import { getCurrentUser } from '@/lib/auth/current-user'
 import { db } from '@/lib/db'
 import { getLogo, getSettings } from '@/lib/db/settings'
@@ -13,7 +15,13 @@ import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
 
 // Any board member can pull a report; the same gate as boardMiddleware, which
-// server routes don't go through.
+// server routes don't go through. The same report as a PDF, or as a PNG with
+// ?format=png.
+
+const CONTENT_TYPE = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+}
 
 /** Today in the residential ("2026-12-14"): what's overdue depends on it, and the server may run in UTC. */
 function residentialToday(): string {
@@ -22,9 +30,14 @@ function residentialToday(): string {
 }
 
 /** "vecora-adeudos-loma-verde-coto-404-2026-12-14.pdf"; without a residential name, "vecora-adeudos-2026-12-14.pdf". */
-function fileName(residentialName: string, today: string, language: Locale): string {
+function fileName(
+  residentialName: string,
+  today: string,
+  language: Locale,
+  extension: 'pdf' | 'png',
+): string {
   const prefix = m.reports_defaulters_file_name_prefix({}, { locale: language })
-  return `${[prefix, slugify(residentialName), today].filter(Boolean).join('-')}.pdf`
+  return `${[prefix, slugify(residentialName), today].filter(Boolean).join('-')}.${extension}`
 }
 
 export const Route = createFileRoute('/reports/defaulters')({
@@ -41,7 +54,10 @@ async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url)
-  const input = defaultersReportSchema.safeParse({ periodIds: searchParams.getAll('period') })
+  const input = defaultersReportSchema.safeParse({
+    periodIds: searchParams.getAll('period'),
+    format: searchParams.get('format') ?? undefined,
+  })
   if (!input.success) {
     return Response.json(
       { error: input.error.issues[0]?.message ?? m.reports_invalid_periods() },
@@ -66,23 +82,29 @@ async function GET(request: Request) {
   const generatedBy = user.isMainAdmin
     ? m.common_role_admin({}, { locale: settings.defaultLanguage })
     : user.name
-  await preparePdfFonts()
-  const pdf = await renderToBuffer(
-    <DefaultersReportDocument
-      report={report}
-      residentialName={residentialName}
-      currency={settings.currency}
-      language={settings.defaultLanguage}
-      logo={logo}
-      generatedBy={generatedBy}
-      generatedAt={new Date()}
-    />,
-  )
+  const contents = {
+    report,
+    residentialName,
+    currency: settings.currency,
+    language: settings.defaultLanguage,
+    logo,
+    generatedBy,
+    generatedAt: new Date(),
+  }
 
-  return new Response(new Uint8Array(pdf), {
+  const { format } = input.data
+  let file: Uint8Array<ArrayBuffer>
+  if (format === 'png') {
+    file = await renderDefaultersReportImage(contents)
+  } else {
+    await preparePdfFonts()
+    file = new Uint8Array(await renderToBuffer(<DefaultersReportDocument {...contents} />))
+  }
+
+  return new Response(file, {
     headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${fileName(settings.residentialName, today, settings.defaultLanguage)}"`,
+      'Content-Type': CONTENT_TYPE[format],
+      'Content-Disposition': `attachment; filename="${fileName(settings.residentialName, today, settings.defaultLanguage, format)}"`,
       'Cache-Control': 'private, no-store',
     },
   })

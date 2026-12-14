@@ -5,6 +5,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import satori from 'satori'
 import { VecoraIcon } from '@/components/shared/icons'
 import { siteConfig } from '@/lib/config/site'
+import { dataUrlBytes } from '@/lib/data-url'
 import { OG_IMAGE_SIZE } from '@/lib/metadata'
 
 // Link previews: /api/og?title=…&description=… (both optional). Build the URL
@@ -14,15 +15,9 @@ export const Route = createFileRoute('/api/og')({
   server: { handlers: { GET: ({ request }) => GET(request) } },
 })
 
-/** `?inline` bundles the fonts as data URLs, so there are no files to ship next to the function. */
-function fromDataUrl(url: string): ArrayBuffer {
-  const bytes = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-}
-
 // satori can't read woff2, so these are fontsource's static woff files.
-const interRegular = fromDataUrl(interRegularUrl)
-const interSemiBold = fromDataUrl(interSemiBoldUrl)
+const interRegular = dataUrlBytes(interRegularUrl)
+const interSemiBold = dataUrlBytes(interSemiBoldUrl)
 
 // The light theme's foreground (neutral-800), muted foreground and primary
 // (emerald-700, the brand color).
