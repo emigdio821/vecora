@@ -46,8 +46,9 @@ function applyTheme(theme: Theme) {
   document.head.append(freeze)
   document.documentElement.classList.toggle('dark', dark)
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-  // Force a style recalc before removing the override.
-  void window.getComputedStyle(document.body).opacity
+  // Force a style recalc before removing the override: reading a computed
+  // value makes the browser apply the new class first.
+  void window.getComputedStyle(document.body).getPropertyValue('opacity')
   freeze.remove()
 }
 
