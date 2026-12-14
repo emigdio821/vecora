@@ -20,13 +20,13 @@ import { type TransactionQueryData, TREASURY_QUERY_KEY } from '@/tanstack-querie
 
 /** How long the undo toast stays up. Ledger rows are never purged;
  *  this only bounds the one-click shortcut. */
-const UNDO_TOAST_TIMEOUT_MS = 8000
+export const UNDO_TOAST_TIMEOUT_MS = 8000
 
 /**
  * Standalone (not a hook): by the time the user clicks Undo the row —
  * and the menu/dialog that started the delete — is usually unmounted.
  */
-async function undoDelete(queryClient: QueryClient, ids: string[]) {
+export async function undoDelete(queryClient: QueryClient, ids: string[]) {
   const result = await restoreTransactions(ids)
 
   if (result.error !== undefined) {

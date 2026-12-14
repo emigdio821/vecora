@@ -9,7 +9,7 @@
 //     it below zero, and the amount can't go below what's been paid.
 //   * Payments are income in the previous-debt category, on their own receipt,
 //     in the period of the day they're paid.
-import { and, asc, eq, isNull, min, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, min, sql } from 'drizzle-orm'
 import type { Database, Transaction } from '@/lib/db/client'
 import { periods, previousDebts, properties, transactions } from '@/lib/db/schema'
 import type { Actor } from './actor'
@@ -214,6 +214,24 @@ export async function recordPreviousDebtPayment(
     .returning({ id: transactions.id })
 
   return { id: created.id, remaining: (remainingCents - cents(input.amount)) / 100 }
+}
+
+/** A previous debt's live payments, newest first. Deleted ones stay in the table, but don't count. */
+export async function listPreviousDebtPayments(tx: Database | Transaction, previousDebtId: string) {
+  return tx
+    .select({
+      id: transactions.id,
+      occurredOn: transactions.occurredOn,
+      folio: transactions.folio,
+      paymentMethod: transactions.paymentMethod,
+      reference: transactions.reference,
+      amount: transactions.amount,
+      currency: transactions.currency,
+      notes: transactions.notes,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.previousDebtId, previousDebtId), isNull(transactions.deletedAt)))
+    .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
 }
 
 /** Every previous debt with what's been paid of it, by house number. Soft-deleted houses included: the debt is still theirs. */

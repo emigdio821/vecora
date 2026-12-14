@@ -491,6 +491,14 @@ const fetchPreviousDebtsFn = createServerFn()
 
 export const fetchPreviousDebts = () => fetchPreviousDebtsFn()
 
+const fetchPreviousDebtPaymentsFn = createServerFn()
+  .middleware([boardMiddleware])
+  .validator((previousDebtId: string) => previousDebtId)
+  .handler(({ data: previousDebtId }) => previousDebts.listPreviousDebtPayments(db, previousDebtId))
+
+export const fetchPreviousDebtPayments = (previousDebtId: string) =>
+  fetchPreviousDebtPaymentsFn({ data: previousDebtId })
+
 const createPreviousDebtFn = createServerFn({ method: 'POST' })
   .middleware([transactionWrite])
   .validator((input: PreviousDebtInput) => input)

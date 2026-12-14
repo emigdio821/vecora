@@ -4,6 +4,7 @@ import {
   fetchHouseFeeStatus,
   fetchPeriodMovements,
   fetchPeriodSummaries,
+  fetchPreviousDebtPayments,
   fetchPreviousDebts,
   fetchTransactions,
 } from '@/server-actions/treasury'
@@ -51,6 +52,15 @@ export const previousDebtsQueryOptions = queryOptions({
   queryKey: [TREASURY_QUERY_KEY, 'previous-debts'],
   queryFn: () => fetchPreviousDebts(),
 })
+
+export type PreviousDebtPaymentQueryData = Awaited<ReturnType<typeof fetchPreviousDebtPayments>>[number]
+
+export function previousDebtPaymentsQueryOptions(previousDebtId: string) {
+  return queryOptions({
+    queryKey: [TREASURY_QUERY_KEY, 'previous-debt-payments', previousDebtId],
+    queryFn: () => fetchPreviousDebtPayments(previousDebtId),
+  })
+}
 
 export type CategoryQueryData = Awaited<ReturnType<typeof fetchCategories>>[number]
 

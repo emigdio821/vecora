@@ -6,6 +6,7 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } fro
 import { m } from '@/paraglide/messages'
 import type { PreviousDebtQueryData } from '@/tanstack-queries/treasury'
 import { DeletePreviousDebtAlertDialog } from '../dialog/delete-previous-debt'
+import { PreviousDebtPaymentsDrawer } from '../drawer/payments'
 import { PreviousDebtDrawer } from '../drawer/previous-debt-drawer'
 import { RecordPreviousDebtPaymentDrawer } from '../drawer/record-payment'
 
@@ -14,12 +15,14 @@ interface ActionsProps {
 }
 
 /**
- * Writers only. Paying while something's left; deleting only while nothing
- * was ever paid (a deleted payment still points at it).
+ * Writers only. Paying while something's left; its payments while any
+ * counts, to delete one recorded by mistake; deleting the debt only while
+ * nothing was ever paid (a deleted payment still points at it).
  */
 export function PreviousDebtsTableActions({ debt }: ActionsProps) {
   const canManage = useCan({ transaction: ['write'] })
   const [isPayOpen, setPayOpen] = useState(false)
+  const [isPaymentsOpen, setPaymentsOpen] = useState(false)
   const [isEditOpen, setEditOpen] = useState(false)
   const [isDeleteOpen, setDeleteOpen] = useState(false)
 
@@ -30,6 +33,7 @@ export function PreviousDebtsTableActions({ debt }: ActionsProps) {
   return (
     <>
       <RecordPreviousDebtPaymentDrawer debt={debt} open={isPayOpen} onOpenChange={setPayOpen} />
+      <PreviousDebtPaymentsDrawer debt={debt} open={isPaymentsOpen} onOpenChange={setPaymentsOpen} />
       <PreviousDebtDrawer debt={debt} open={isEditOpen} onOpenChange={setEditOpen} />
       <DeletePreviousDebtAlertDialog debt={debt} open={isDeleteOpen} onOpenChange={setDeleteOpen} />
 
@@ -57,6 +61,16 @@ export function PreviousDebtsTableActions({ debt }: ActionsProps) {
                 }}
               >
                 {m.treasury_record_previous_debt_payment()}
+              </MenuItem>
+            )}
+
+            {debt.paid > 0 && (
+              <MenuItem
+                onClick={() => {
+                  setPaymentsOpen(true)
+                }}
+              >
+                {m.treasury_previous_debt_payments()}
               </MenuItem>
             )}
 
