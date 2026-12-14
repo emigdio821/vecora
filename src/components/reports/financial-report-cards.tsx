@@ -55,6 +55,7 @@ import { overlapsPeriod, periodFor, reportableMonths } from '@/lib/periods'
 import { formatMonth, ISO_DAY } from '@/lib/utils'
 import { m } from '@/paraglide/messages'
 import { periodsQueryOptions } from '@/tanstack-queries/presidency'
+import { downloadReport } from './download'
 
 /** How far back the monthly picker goes when the periods fail to load. */
 const MONTHS_BACK = 24
@@ -102,7 +103,7 @@ interface NoReportDatesPickerProps {
  * Stands in for a date picker once the periods are in and none has started:
  * the card stays, and opening the field says why there's nothing to pick.
  */
-function NoReportDatesPicker({ id, range = false }: NoReportDatesPickerProps) {
+export function NoReportDatesPicker({ id, range = false }: NoReportDatesPickerProps) {
   const valueId = `${id}-value`
 
   return (
@@ -173,33 +174,11 @@ const REPORT_PRESETS: RangePreset[] = [
   },
 ]
 
-/**
- * The route answers with the PDF as an attachment. Going through fetch (not a
- * plain link) lets us show a spinner and turn failures into a toast.
- */
-async function downloadReport({ range, includeAdvance }: { range: DayRange; includeAdvance: boolean }) {
+function downloadFinancialReport({ range, includeAdvance }: { range: DayRange; includeAdvance: boolean }) {
   const params = new URLSearchParams({ from: range.from, to: range.to })
   // The route includes them unless told otherwise.
   if (!includeAdvance) params.set('advance', '0')
-  const response = await fetch(`/reports/pdf?${params}`)
-  // Signed out, the proxy redirects to the login page, which is a 200 in HTML.
-  const isPdf = response.headers.get('Content-Type') === 'application/pdf'
-  if (!response.ok || !isPdf) {
-    const body: { error?: string } | null = await response.json().catch(() => null)
-    throw new Error(body?.error ?? m.reports_download_failed())
-  }
-
-  const disposition = response.headers.get('Content-Disposition') ?? ''
-  const fileName = /filename="(.+)"/.exec(disposition)?.[1] ?? m.reports_default_file_name()
-  const url = URL.createObjectURL(await response.blob())
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  link.click()
-  // Give the browser a moment to start the download before freeing the file.
-  setTimeout(() => {
-    URL.revokeObjectURL(url)
-  }, 1000)
+  return downloadReport(`/reports/pdf?${params}`, 'application/pdf')
 }
 
 /** Each card has its own, so only the one clicked shows as busy. Disabled without a range. */
@@ -211,7 +190,7 @@ function DownloadReportButton({
   includeAdvance: boolean
 }) {
   const mutation = useMutation({
-    mutationFn: downloadReport,
+    mutationFn: downloadFinancialReport,
     onSuccess: () => {
       toastManager.add({ type: 'success', title: m.reports_downloaded() })
     },

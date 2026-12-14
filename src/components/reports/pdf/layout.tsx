@@ -2,14 +2,18 @@ import interItalicUrl from '@fontsource/inter/files/inter-latin-400-italic.woff?
 import interRegularUrl from '@fontsource/inter/files/inter-latin-400-normal.woff?inline'
 import interSemiBoldItalicUrl from '@fontsource/inter/files/inter-latin-600-italic.woff?inline'
 import interSemiBoldUrl from '@fontsource/inter/files/inter-latin-600-normal.woff?inline'
-import { Font, Image, Path, StyleSheet, Svg, Text, View } from '@react-pdf/renderer'
-import { VECORA_MARK } from '@/components/shared/icons'
-import { capitalize, intlLocale } from '@/lib/utils'
+import { Font, Image, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { addMonths, format, parseISO } from 'date-fns'
+import { capitalize, dateLocale, formatMonth, ISO_DAY, intlLocale } from '@/lib/utils'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
 
-// What every PDF shares: fonts, colors, page margins, and the header and
-// footer repeated on each page. Only react-pdf primitives here: no DOM, no Tailwind.
+// What every PDF shares: fonts, colors, page margins, the header and footer
+// repeated on each page, and how houses and months read. Only react-pdf
+// primitives here: no DOM, no Tailwind.
+
+/** The server may run in UTC; documents are read, and dated, in the residential's time. */
+export const RESIDENTIAL_TIME_ZONE = 'America/Mexico_City'
 
 // Inter, like the app. The app's variable woff2 would render every weight as
 // regular here, so this uses the static woff files, bundled as data URLs;
@@ -142,10 +146,6 @@ export const layoutStyles = StyleSheet.create({
     fontSize: 7.5,
     color: COLOR.muted,
   },
-  // A signature, not a co-brand: the residential's logo leads the header.
-  footerSignature: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  footerMark: { width: 7.5 * (VECORA_MARK.width / VECORA_MARK.height), height: 7.5 },
-  footerAppName: { fontWeight: 600 },
 })
 
 /**
@@ -154,16 +154,47 @@ export const layoutStyles = StyleSheet.create({
  * PDF font has no glyph for, so every space becomes a plain one.
  */
 function formatGeneratedAt(date: Date, language: Locale): string {
-  // The server may run in UTC; the document is read in the residential's time.
   return new Intl.DateTimeFormat(intlLocale(language), {
     dateStyle: 'long',
     timeStyle: 'short',
-    timeZone: 'America/Mexico_City',
+    timeZone: RESIDENTIAL_TIME_ZONE,
   })
     .formatToParts(date)
     .map((part) => (part.type === 'month' ? capitalize(part.value) : part.value))
     .join('')
     .replace(/\s/g, ' ')
+}
+
+/** House numbers in reading order: "B3" before "B10". */
+export function byHouse(a: string, b: string): number {
+  return a.localeCompare(b, 'es', { numeric: true })
+}
+
+/**
+ * Sorted fee months as runs: "Enero – Julio 2026, Septiembre 2026" instead of
+ * nine month names in a row.
+ */
+export function monthRuns(months: string[], language: Locale): string {
+  const runs: { first: string; last: string }[] = []
+  for (const month of months) {
+    const run = runs.at(-1)
+    if (run && format(addMonths(parseISO(run.last), 1), ISO_DAY) === month) {
+      run.last = month
+    } else {
+      runs.push({ first: month, last: month })
+    }
+  }
+
+  return runs
+    .map(({ first, last }) => {
+      if (first === last) return formatMonth(first, language)
+      const firstLabel =
+        first.slice(0, 4) === last.slice(0, 4)
+          ? format(parseISO(first), 'MMMM', { locale: dateLocale(language) })
+          : formatMonth(first, language)
+      return `${firstLabel} – ${formatMonth(last, language)}`
+    })
+    .join(', ')
 }
 
 interface PageHeaderProps {
@@ -204,19 +235,12 @@ export function PageFooter({ generatedBy, generatedAt, language }: PageFooterPro
 
   return (
     <View style={layoutStyles.footer} fixed>
-      <View style={layoutStyles.footerSignature}>
-        <Text>
-          {m.reports_pdf_generated(
-            { date: formatGeneratedAt(generatedAt, language), name: generatedBy },
-            locale,
-          )}
-        </Text>
-        <Text>-</Text>
-        <Svg viewBox={VECORA_MARK.viewBox} style={layoutStyles.footerMark}>
-          <Path d={VECORA_MARK.path} fill={COLOR.muted} fillRule="evenodd" />
-        </Svg>
-        <Text style={layoutStyles.footerAppName}>{m.common_app_name({}, locale)}</Text>
-      </View>
+      <Text>
+        {m.reports_pdf_generated(
+          { date: formatGeneratedAt(generatedAt, language), name: generatedBy },
+          locale,
+        )}
+      </Text>
       <Text
         render={({ pageNumber, totalPages }) =>
           m.reports_pdf_page({ page: pageNumber, total: totalPages }, locale)

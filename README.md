@@ -88,6 +88,7 @@ What each section is called on screen. Docs and comments use the English name.
 | - Vehicles       | "Vehículos"          | `?tab=vehicles`                                       |
 | Activity log     | "Historial"          | `/logs` (admin only)                                  |
 | Financial report | "Reporte financiero" | `/financial-report`; the PDF is `/reports/pdf`        |
+| - Overdue fees   | "Reporte de adeudos" | same page; the PDF is `/reports/defaulters`           |
 | Notices          | "Avisos y minutas"   | `/documents`; the PDF is `/reports/document`          |
 | Settings         | "Ajustes"            | `/settings`                                           |
 | - App            | "Aplicación"         | `?tab=app`: theme (and language), per device          |

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
+import { DefaultersReportCard } from '@/components/reports/defaulters-report-card'
 import {
   CustomReportCard,
   MonthlyReportCard,
@@ -30,6 +31,8 @@ function FinancialReportPage() {
       </div>
 
       <ReportContentsCard includeAdvance={includeAdvance} onIncludeAdvanceChange={setIncludeAdvance} />
+
+      <DefaultersReportCard />
     </>
   )
 }

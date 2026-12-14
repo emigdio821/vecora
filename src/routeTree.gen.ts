@@ -27,6 +27,7 @@ import { Route as AuthedSecurityRouteImport } from './routes/_authed/security'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as AuthedTreasuryRouteImport } from './routes/_authed/treasury'
 import { Route as ApiOgRouteImport } from './routes/api/og'
+import { Route as ReportsDefaultersRouteImport } from './routes/reports/defaulters'
 import { Route as ReportsDocumentRouteImport } from './routes/reports/document'
 import { Route as ReportsPdfRouteImport } from './routes/reports/pdf'
 import { Route as AuthAuthConfirmRouteImport } from './routes/_auth/auth/confirm'
@@ -120,6 +121,11 @@ const ApiOgRoute = ApiOgRouteImport.update({
   path: '/api/og',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsDefaultersRoute = ReportsDefaultersRouteImport.update({
+  id: '/reports/defaulters',
+  path: '/reports/defaulters',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsDocumentRoute = ReportsDocumentRouteImport.update({
   id: '/reports/document',
   path: '/reports/document',
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthedSettingsRoute
   '/treasury': typeof AuthedTreasuryRoute
   '/api/og': typeof ApiOgRoute
+  '/reports/defaulters': typeof ReportsDefaultersRoute
   '/reports/document': typeof ReportsDocumentRoute
   '/reports/pdf': typeof ReportsPdfRoute
   '/auth/confirm': typeof AuthAuthConfirmRoute
@@ -180,6 +187,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthedSettingsRoute
   '/treasury': typeof AuthedTreasuryRoute
   '/api/og': typeof ApiOgRoute
+  '/reports/defaulters': typeof ReportsDefaultersRoute
   '/reports/document': typeof ReportsDocumentRoute
   '/reports/pdf': typeof ReportsPdfRoute
   '/auth/confirm': typeof AuthAuthConfirmRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/_authed/settings': typeof AuthedSettingsRoute
   '/_authed/treasury': typeof AuthedTreasuryRoute
   '/api/og': typeof ApiOgRoute
+  '/reports/defaulters': typeof ReportsDefaultersRoute
   '/reports/document': typeof ReportsDocumentRoute
   '/reports/pdf': typeof ReportsPdfRoute
   '/_authed/': typeof AuthedIndexRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/treasury'
     | '/api/og'
+    | '/reports/defaulters'
     | '/reports/document'
     | '/reports/pdf'
     | '/auth/confirm'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/treasury'
     | '/api/og'
+    | '/reports/defaulters'
     | '/reports/document'
     | '/reports/pdf'
     | '/auth/confirm'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/_authed/settings'
     | '/_authed/treasury'
     | '/api/og'
+    | '/reports/defaulters'
     | '/reports/document'
     | '/reports/pdf'
     | '/_authed/'
@@ -286,6 +298,7 @@ export interface RootRouteChildren {
   AuthedRouteRoute: typeof AuthedRouteRouteWithChildren
   UnavailableRoute: typeof UnavailableRoute
   ApiOgRoute: typeof ApiOgRoute
+  ReportsDefaultersRoute: typeof ReportsDefaultersRoute
   ReportsDocumentRoute: typeof ReportsDocumentRoute
   ReportsPdfRoute: typeof ReportsPdfRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -419,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOgRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports/defaulters': {
+      id: '/reports/defaulters'
+      path: '/reports/defaulters'
+      fullPath: '/reports/defaulters'
+      preLoaderRoute: typeof ReportsDefaultersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports/document': {
       id: '/reports/document'
       path: '/reports/document'
@@ -505,6 +525,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthedRouteRoute: AuthedRouteRouteWithChildren,
   UnavailableRoute: UnavailableRoute,
   ApiOgRoute: ApiOgRoute,
+  ReportsDefaultersRoute: ReportsDefaultersRoute,
   ReportsDocumentRoute: ReportsDocumentRoute,
   ReportsPdfRoute: ReportsPdfRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

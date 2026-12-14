@@ -1,11 +1,11 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
-import { addMonths, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
+import { endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
 import type { CurrencyCode } from '@/lib/enums'
 import type { CurrencyTotals, FinancialReport } from '@/lib/services/financial-report'
-import { dateLocale, formatCurrency, formatDay, formatMonth, ISO_DAY, intlLocale } from '@/lib/utils'
+import { formatCurrency, formatDay, formatMonth, ISO_DAY, intlLocale } from '@/lib/utils'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
-import { COLOR, layoutStyles, PageFooter, PageHeader } from './layout'
+import { byHouse, COLOR, layoutStyles, monthRuns, PageFooter, PageHeader } from './layout'
 
 // Rendered on the server by /reports/pdf. Only react-pdf primitives here: no
 // DOM, no Tailwind.
@@ -119,10 +119,6 @@ export function rangeLabel(from: string, to: string, language?: Locale): string 
   return `${formatDay(from, language)} – ${formatDay(to, language)}`
 }
 
-function byHouse(a: string, b: string): number {
-  return a.localeCompare(b, 'es', { numeric: true })
-}
-
 type Category = CurrencyTotals['categories'][number]
 type HouseMonths = FinancialReport['feeStatus']['pending'][number]
 
@@ -138,33 +134,6 @@ function categoryColumns(money: (value: number) => string, language: Locale): Co
     },
     { label: m.common_field_total({}, locale), width: 72, align: 'right', value: (c) => money(c.total) },
   ]
-}
-
-/**
- * Sorted fee months as runs: "Enero – Julio 2026, Septiembre 2026" instead of
- * nine month names in a row.
- */
-function monthRuns(months: string[], language: Locale): string {
-  const runs: { first: string; last: string }[] = []
-  for (const month of months) {
-    const run = runs.at(-1)
-    if (run && format(addMonths(parseISO(run.last), 1), ISO_DAY) === month) {
-      run.last = month
-    } else {
-      runs.push({ first: month, last: month })
-    }
-  }
-
-  return runs
-    .map(({ first, last }) => {
-      if (first === last) return formatMonth(first, language)
-      const firstLabel =
-        first.slice(0, 4) === last.slice(0, 4)
-          ? format(parseISO(first), 'MMMM', { locale: dateLocale(language) })
-          : formatMonth(first, language)
-      return `${firstLabel} – ${formatMonth(last, language)}`
-    })
-    .join(', ')
 }
 
 /** House, month count and the months as runs; `monthsLabel` names what the months are. */
