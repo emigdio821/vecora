@@ -6,6 +6,7 @@
   "logs_section_property_residents": "Casas y residentes",
   "logs_section_document_templates": "Plantillas de documentos",
   "logs_section_vehicles": "Vehículos",
+  "logs_section_previous_debts": "Adeudos anteriores",
 
   "logs_action_created": "Creó",
   "logs_action_updated": "Editó",
@@ -50,6 +51,9 @@
   "logs_field_currency": "Moneda",
   "logs_field_reserved_on": "Fecha de reserva",
   "logs_field_fee_month": "Mes de la cuota",
+  "logs_field_late_fee_waived": "Recargo condonado",
+  "logs_field_from_month": "Desde",
+  "logs_field_to_month": "Hasta",
   "logs_field_rejection_reason": "Motivo del rechazo",
   "logs_field_transaction": "Movimiento",
   "logs_field_amenity": "Área",

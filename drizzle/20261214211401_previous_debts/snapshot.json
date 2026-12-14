@@ -1,0 +1,524 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6a8ce61f-00ff-4d36-88e7-62f02a45ce7f",
+  "prevIds": ["98d00862-d156-4524-b0d4-dd8a7e63d3af"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "previous_debts"],
+      "writes": [
+        "s|tbl|public.previous_debts",
+        "n|tbl|public.previous_debts",
+        "e|tbl|public.previous_debts",
+        "n|rel|public.previous_debts",
+        "n|type|public.previous_debts",
+        "n|rel|public.previous_debts_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.currency_code"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "transactions", "late_fee_waived"],
+      "writes": [
+        "s|col|public.transactions.late_fee_waived",
+        "n|col|public.transactions.late_fee_waived",
+        "e|col|public.transactions.late_fee_waived"
+      ],
+      "reads": ["n|tbl|public.transactions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "transactions", "previous_debt_id"],
+      "writes": [
+        "s|col|public.transactions.previous_debt_id",
+        "n|col|public.transactions.previous_debt_id",
+        "e|col|public.transactions.previous_debt_id"
+      ],
+      "reads": ["n|tbl|public.transactions", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "previous_debts", "previous_debts_property_unique"],
+      "writes": [
+        "s|idx|public.previous_debts_property_unique",
+        "n|idx|public.previous_debts_property_unique",
+        "e|idx|public.previous_debts_property_unique",
+        "n|rel|public.previous_debts_property_unique"
+      ],
+      "reads": ["n|tbl|public.previous_debts", "n|sch|public", "n|col|public.previous_debts.property_id"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "transactions", "transactions_previous_debt_id_idx"],
+      "writes": [
+        "s|idx|public.transactions_previous_debt_id_idx",
+        "n|idx|public.transactions_previous_debt_id_idx",
+        "e|idx|public.transactions_previous_debt_id_idx",
+        "n|rel|public.transactions_previous_debt_id_idx"
+      ],
+      "reads": ["n|tbl|public.transactions", "n|sch|public", "n|col|public.transactions.previous_debt_id"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "previous_debts"],
+      "writes": [
+        "s|fk|public.previous_debts.previous_debts_property_id_properties_id_fkey",
+        "n|fk|public.previous_debts.previous_debts_property_id_properties_id_fkey",
+        "e|fk|public.previous_debts.previous_debts_property_id_properties_id_fkey",
+        "n|con|public.previous_debts.previous_debts_property_id_properties_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.previous_debts",
+        "n|sch|public",
+        "n|tbl|public.properties",
+        "n|sch|public",
+        "n|col|public.previous_debts.property_id",
+        "n|col|public.properties.id",
+        "e|uniqueness|public.properties.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "previous_debts"],
+      "writes": [
+        "s|fk|public.previous_debts.previous_debts_created_by_users_id_fkey",
+        "n|fk|public.previous_debts.previous_debts_created_by_users_id_fkey",
+        "e|fk|public.previous_debts.previous_debts_created_by_users_id_fkey",
+        "n|con|public.previous_debts.previous_debts_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.previous_debts",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.previous_debts.created_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "transactions"],
+      "writes": [
+        "s|fk|public.transactions.transactions_previous_debt_id_previous_debts_id_fkey",
+        "n|fk|public.transactions.transactions_previous_debt_id_previous_debts_id_fkey",
+        "e|fk|public.transactions.transactions_previous_debt_id_previous_debts_id_fkey",
+        "n|con|public.transactions.transactions_previous_debt_id_previous_debts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.transactions",
+        "n|sch|public",
+        "n|tbl|public.previous_debts",
+        "n|sch|public",
+        "n|col|public.transactions.previous_debt_id",
+        "n|col|public.previous_debts.id",
+        "e|uniqueness|public.previous_debts.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "transactions"],
+      "writes": [
+        "s|ck|public.transactions.transactions_previous_debt_needs_property",
+        "n|ck|public.transactions.transactions_previous_debt_needs_property",
+        "e|ck|public.transactions.transactions_previous_debt_needs_property",
+        "n|con|public.transactions.transactions_previous_debt_needs_property"
+      ],
+      "reads": [
+        "n|tbl|public.transactions",
+        "n|sch|public",
+        "n|col|public.transactions.previous_debt_id",
+        "n|col|public.transactions.kind",
+        "n|col|public.transactions.property_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "transactions"],
+      "writes": [
+        "s|ck|public.transactions.transactions_late_fee_waived_needs_month",
+        "n|ck|public.transactions.transactions_late_fee_waived_needs_month",
+        "e|ck|public.transactions.transactions_late_fee_waived_needs_month",
+        "n|con|public.transactions.transactions_late_fee_waived_needs_month"
+      ],
+      "reads": [
+        "n|tbl|public.transactions",
+        "n|sch|public",
+        "n|col|public.transactions.late_fee_waived",
+        "n|col|public.transactions.fee_month"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "previous_debts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "property_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "from_month",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "to_month",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "amount",
+        "type": "numeric(12,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "currency",
+        "type": "currency_code",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "transactions",
+        "name": "late_fee_waived",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "transactions",
+        "name": "previous_debt_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_property_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "property_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "transactions",
+        "name": "transactions_previous_debt_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "previous_debt_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"previous_debt_id\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_property_id_properties_id_fkey",
+        "nameExplicit": false,
+        "columns": ["property_id"],
+        "schemaTo": "public",
+        "tableTo": "properties",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_created_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by"],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "transactions",
+        "name": "transactions_previous_debt_id_previous_debts_id_fkey",
+        "nameExplicit": false,
+        "columns": ["previous_debt_id"],
+        "schemaTo": "public",
+        "tableTo": "previous_debts",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_amount_positive",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_months_ordered",
+        "value": "\"to_month\" >= \"from_month\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_months_first_day",
+        "value": "extract(day from \"from_month\") = 1 and extract(day from \"to_month\") = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "previous_debts",
+        "name": "previous_debts_notes_not_blank",
+        "value": "\"notes\" is null or btrim(\"notes\") <> ''",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "transactions",
+        "name": "transactions_previous_debt_needs_property",
+        "value": "\"previous_debt_id\" is null or (\"kind\" = 'income' and \"property_id\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "transactions",
+        "name": "transactions_late_fee_waived_needs_month",
+        "value": "not \"late_fee_waived\" or \"fee_month\" is not null",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

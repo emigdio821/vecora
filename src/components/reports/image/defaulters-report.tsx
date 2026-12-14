@@ -2,10 +2,12 @@ import interRegularUrl from '@fontsource/inter/files/inter-latin-400-normal.woff
 import interSemiBoldUrl from '@fontsource/inter/files/inter-latin-600-normal.woff?inline'
 import { Resvg } from '@resvg/resvg-js'
 import satori from 'satori'
-import { COLOR, formatGeneratedAt, formatLongDay, monthRuns } from '@/components/reports/common'
+import { COLOR, formatGeneratedAt, formatLongDay } from '@/components/reports/common'
 import {
+  defaulterMonths,
   formatOwed,
   owedMonthCount,
+  reportedPeriods,
   rowTint,
   SEVERE_MONTHS,
   WARNING_MONTHS,
@@ -75,7 +77,7 @@ function DefaultersReportImage({
   generatedAt,
 }: DefaultersReportImageProps) {
   const locale = { locale: language }
-  const periodNames = report.periods.map((period) => period.name).join(', ')
+  const periodNames = reportedPeriods(report, language)
   const owedMonths = owedMonthCount(report)
 
   return (
@@ -137,7 +139,7 @@ function DefaultersReportImage({
         </span>
       )}
 
-      {report.months === 0 && (
+      {report.months === 0 && report.defaulters.length === 0 && (
         <span style={{ marginTop: 28, color: COLOR.muted }}>
           {m.reports_defaulters_nothing_due({}, locale)}
         </span>
@@ -174,13 +176,13 @@ function DefaultersReportImage({
                 display: 'flex',
                 padding: '12px 10px',
                 borderBottom: `1px solid ${COLOR.border}`,
-                backgroundColor: rowTint(house.months.length) ?? '#ffffff',
+                backgroundColor: rowTint(house.monthCount) ?? '#ffffff',
               }}
             >
               <Cell width={COLUMN.house}>{house.house}</Cell>
-              <Cell>{monthRuns(house.months, language)}</Cell>
+              <Cell>{defaulterMonths(house, language)}</Cell>
               <Cell width={COLUMN.count} right>
-                {String(house.months.length)}
+                {String(house.monthCount)}
               </Cell>
               <Cell width={COLUMN.amount} right>
                 {formatOwed(house.owed, currency, language)}

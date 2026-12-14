@@ -26,6 +26,7 @@ import { useToday } from '@/hooks/use-today'
 import { ISO_DAY } from '@/lib/utils'
 import { m } from '@/paraglide/messages'
 import { periodsQueryOptions } from '@/tanstack-queries/presidency'
+import { previousDebtsQueryOptions } from '@/tanstack-queries/treasury'
 import { downloadReport } from './download'
 import { NoReportDatesPicker } from './financial-report-cards'
 
@@ -36,18 +37,29 @@ const CONTENT_TYPE: Record<ReportFormat, string> = {
   png: 'image/png',
 }
 
+/** The picker's choice for the previous debts, next to the periods' ids. */
+const PREVIOUS_DEBTS = 'previous-debts'
+
 interface DownloadInput {
-  periodIds: string[]
+  /** Period ids, and PREVIOUS_DEBTS when picked. */
+  picked: string[]
   allPeriods: boolean
   format: ReportFormat
 }
 
-/** No period in the URL: every period that has started. No format: the PDF. */
+/**
+ * Nothing in the URL: every period that has started, and the previous debts.
+ * No format: the PDF.
+ */
 function downloadDefaultersReport(input: DownloadInput) {
   const params = new URLSearchParams()
   if (!input.allPeriods) {
-    for (const id of input.periodIds) {
-      params.append('period', id)
+    for (const id of input.picked) {
+      if (id === PREVIOUS_DEBTS) {
+        params.set('previous', '1')
+      } else {
+        params.append('period', id)
+      }
     }
   }
   if (input.format === 'png') {
@@ -75,13 +87,26 @@ export function DefaultersReportCard() {
   }, [periods, today])
   const hasNoPeriods = periods !== undefined && started.length === 0
 
-  // Null until the treasurer changes it: every period.
+  // Offered while some house still owes some of it.
+  const { data: previousDebts } = useQuery(previousDebtsQueryOptions)
+  const hasPreviousDebts = (previousDebts ?? []).some((debt) => debt.remaining > 0)
+
+  // Every choice in the picker: the previous debts (oldest) first, then the periods.
+  const options = useMemo(() => {
+    const ids = started.map((period) => period.id)
+    if (hasPreviousDebts) {
+      return [PREVIOUS_DEBTS, ...ids]
+    }
+    return ids
+  }, [started, hasPreviousDebts])
+
+  // Null until the treasurer changes it: everything.
   const [picked, setPicked] = useState<string[] | null>(null)
-  let selected = started.map((period) => period.id)
+  let selected = options
   if (picked !== null) {
     selected = picked
   }
-  const allPeriods = loadFailed || started.every((period) => selected.includes(period.id))
+  const allPeriods = loadFailed || options.every((id) => selected.includes(id))
   const canDownload = loadFailed || (periods !== undefined && !hasNoPeriods && selected.length > 0)
 
   const mutation = useMutation({
@@ -100,12 +125,15 @@ export function DefaultersReportCard() {
     // Nothing to pick from yet: not an empty choice.
     if (periods === undefined) return m.common_loading()
     if (ids.length === 0) return m.reports_defaulters_pick_period()
-    if (started.every((period) => ids.includes(period.id))) return m.reports_defaulters_all_periods_label()
-    return started
+    if (options.every((id) => ids.includes(id))) return m.reports_defaulters_all_periods_label()
+    const names = started
       .filter((period) => ids.includes(period.id))
       .reverse()
       .map((period) => period.name)
-      .join(', ')
+    if (ids.includes(PREVIOUS_DEBTS)) {
+      names.unshift(m.reports_defaulters_previous_debts())
+    }
+    return names.join(', ')
   }
 
   return (
@@ -144,6 +172,9 @@ export function DefaultersReportCard() {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
+                  {hasPreviousDebts && (
+                    <SelectItem value={PREVIOUS_DEBTS}>{m.reports_defaulters_previous_debts()}</SelectItem>
+                  )}
                   {started.map((period) => (
                     <SelectItem key={period.id} value={period.id}>
                       {period.name}
@@ -168,7 +199,7 @@ export function DefaultersReportCard() {
             <MenuPopup align="end">
               <MenuItem
                 onClick={() => {
-                  mutation.mutate({ periodIds: selected, allPeriods, format: 'pdf' })
+                  mutation.mutate({ picked: selected, allPeriods, format: 'pdf' })
                 }}
               >
                 <IconFileTypePdf />
@@ -176,7 +207,7 @@ export function DefaultersReportCard() {
               </MenuItem>
               <MenuItem
                 onClick={() => {
-                  mutation.mutate({ periodIds: selected, allPeriods, format: 'png' })
+                  mutation.mutate({ picked: selected, allPeriods, format: 'png' })
                 }}
               >
                 <IconPhoto />

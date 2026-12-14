@@ -7,6 +7,7 @@
 
   "treasury_source_record_fee": "\"Registrar cuota\"",
   "treasury_source_reservations": "\"Presidencia\" - \"Reservaciones\"",
+  "treasury_source_previous_debts": "\"Tesorería\" - \"Adeudos anteriores\"",
 
   "treasury_actions_for": "Acciones de {name}",
   "treasury_update_failed": "No se pudo actualizar",
@@ -113,18 +114,80 @@
   "treasury_fee_months": "Meses que paga",
   "treasury_search_month": "Buscar mes",
   "treasury_payment_date": "Fecha de pago",
-  "treasury_waive_late_fee": "Condonar recargo",
-  "treasury_waive_late_fees": "Condonar recargos",
-  "treasury_waive_late_fee_description": [
+  "treasury_late_fee_choices_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Recargo",
+        "countPlural=other": "Recargos"
+      }
+    }
+  ],
+  "treasury_late_fee_choices_description": [
     {
       "declarations": ["input count", "input dueDay", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "1 mes se paga después del día {dueDay}. Actívalo si la mesa directiva perdonó el recargo.",
-        "countPlural=other": "{count} meses se pagan después del día {dueDay}. Marca aquellos cuyo recargo perdonó la mesa directiva."
+        "countPlural=one": "1 mes se paga después del día {dueDay}. Cobra su recargo en este recibo, déjalo pendiente si no se pagó, o condónalo si la mesa directiva lo perdonó.",
+        "countPlural=other": "{count} meses se pagan después del día {dueDay}. Por cada uno, cobra su recargo en este recibo, déjalo pendiente si no se pagó, o condónalo si la mesa directiva lo perdonó."
       }
     }
   ],
+  "treasury_late_fee_choice_charge": "Cobrar ahora",
+  "treasury_late_fee_choice_owed": "Queda pendiente",
+  "treasury_late_fee_choice_waived": "Condonar",
+  "treasury_late_fee_choice_all": "Todos los meses",
+  "treasury_late_fee_choice_mixed": "Varios",
+  "treasury_late_fees_owed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "(1 pendiente)",
+        "countPlural=other": "({count} pendientes)"
+      }
+    }
+  ],
+  "treasury_waive_late_fee": "Condonar recargo",
+  "treasury_unwaive_late_fee": "Quitar condonación",
+  "treasury_late_fee_waived": "Recargo condonado",
+  "treasury_late_fee_unwaived": "El recargo vuelve a estar pendiente",
+  "treasury_late_fee_status_owed": "Recargo pendiente",
+  "treasury_late_fee_status_waived": "Recargo condonado",
+  "treasury_charge_late_fee": "Cobrar recargo",
+  "treasury_charge_late_fee_description": "El recargo de {month} de {house}, que no se pagó con su cuota, en su propio recibo.",
+  "treasury_late_fee_charged": "Recargo cobrado",
+  "treasury_late_fee_charged_description": "{house}: recargo {month}, {amount} - Folio {folio}",
+
+  "treasury_tab_previous_debts": "Adeudos anteriores",
+  "treasury_new_previous_debt": "Nuevo adeudo anterior",
+  "treasury_new_previous_debt_description": "Lo que una casa ya debía cuando se empezó a usar la app: los meses y el importe que dejó la administración anterior.",
+  "treasury_edit_previous_debt": "Editar adeudo anterior",
+  "treasury_edit_previous_debt_description": "La casa no cambia; para cambiarla, elimina este adeudo (mientras no tenga pagos) y créalo de nuevo.",
+  "treasury_previous_debt_from": "Desde",
+  "treasury_previous_debt_to": "Hasta",
+  "treasury_previous_debt_months_description": "Solo meses anteriores a {month}: desde ahí la app cuenta las cuotas.",
+  "treasury_previous_debt_amount_description": "Cuotas y recargos de esos meses, todo junto.",
+  "treasury_previous_debt_created": "Adeudo anterior guardado",
+  "treasury_previous_debt_updated": "Adeudo anterior actualizado",
+  "treasury_previous_debt_deleted": "Adeudo anterior eliminado",
+  "treasury_delete_previous_debt_title": "¿Eliminar el adeudo anterior de {house}?",
+  "treasury_delete_previous_debt_description": "No tiene pagos registrados, así que se eliminará por completo. Esta acción no se puede deshacer.",
+  "treasury_previous_debts_empty": "Sin adeudos anteriores.",
+  "treasury_search_previous_debts_hint": "Buscar por número de casa",
+  "treasury_column_months": "Meses",
+  "treasury_column_owed": "Adeudo",
+  "treasury_column_paid": "Pagado",
+  "treasury_column_remaining": "Por pagar",
+  "treasury_previous_debt_paid_off": "Liquidado",
+  "treasury_record_previous_debt_payment": "Registrar pago",
+  "treasury_record_previous_debt_payment_description": "Un recibo de {house} por su adeudo anterior ({months}): parte o todo lo que falta.",
+  "treasury_previous_debt_remaining": "Faltan {amount}",
+  "treasury_previous_debt_payment_recorded": "Pago registrado",
+  "treasury_previous_debt_payment_recorded_description": "{house}: {amount} - Folio {folio}. Faltan {remaining}.",
+  "treasury_previous_debt_payment_paid_off_description": "{house}: {amount} - Folio {folio}. Adeudo anterior liquidado.",
+  "treasury_amount_at_most": "No puede ser mayor a {amount}",
   "treasury_fee_notes_description": "Opcional. Quién pagó, acuerdos, o cualquier observación.",
   "treasury_period_label": "Periodo {name}",
   "treasury_fees_of": [
@@ -184,6 +247,9 @@
   "treasury_due_day_required": "Día límite es requerido",
   "treasury_due_day_range": "Entre 1 y 28",
   "treasury_ends_after_start": "Debe ser posterior al inicio",
+  "treasury_previous_debt_from_required": "Mes inicial es requerido",
+  "treasury_previous_debt_to_required": "Mes final es requerido",
+  "treasury_previous_debt_months_order": "Debe ser el mes inicial o uno posterior",
 
   "treasury_error_fee_month_taken": "Esa casa ya tiene registrada la cuota de uno de los meses seleccionados",
   "treasury_error_fee_months_taken": "Esa casa ya tiene registrada la cuota de {months}",
@@ -211,5 +277,17 @@
   "treasury_error_create_period_failed": "No se pudo crear el periodo, intenta nuevamente",
   "treasury_error_update_period_failed": "No se pudo actualizar el periodo, intenta nuevamente",
   "treasury_error_period_has_transactions": "No se puede eliminar: el periodo ya tiene movimientos registrados",
-  "treasury_error_delete_period_failed": "No se pudo eliminar el periodo, intenta nuevamente"
+  "treasury_error_delete_period_failed": "No se pudo eliminar el periodo, intenta nuevamente",
+  "treasury_error_late_fee_not_owed": "Ese mes ya tiene su recargo registrado, o su periodo no cobra recargo",
+  "treasury_error_charge_late_fee_failed": "No se pudo cobrar el recargo, intenta nuevamente",
+  "treasury_error_waive_late_fee_failed": "No se pudo actualizar el recargo, intenta nuevamente",
+  "treasury_error_previous_debt_overpaid": "Un pago no puede ser mayor a lo que falta del adeudo, ni el adeudo menor a lo ya pagado",
+  "treasury_error_previous_debt_has_payments": "No se puede eliminar: el adeudo ya tiene pagos registrados",
+  "treasury_error_previous_debt_taken": "Esa casa ya tiene un adeudo anterior. Edítalo en su lugar.",
+  "treasury_error_previous_debt_in_period": "Los meses deben ser anteriores a {month}: desde ahí la app cuenta las cuotas",
+  "treasury_error_previous_debt_gone": "El adeudo anterior ya no existe",
+  "treasury_error_create_previous_debt_failed": "No se pudo guardar el adeudo anterior, intenta nuevamente",
+  "treasury_error_update_previous_debt_failed": "No se pudo actualizar el adeudo anterior, intenta nuevamente",
+  "treasury_error_delete_previous_debt_failed": "No se pudo eliminar el adeudo anterior, intenta nuevamente",
+  "treasury_error_previous_debt_payment_failed": "No se pudo registrar el pago, intenta nuevamente"
 }

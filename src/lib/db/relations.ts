@@ -59,8 +59,13 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.transactions.amenityReservationId,
       to: r.amenityReservations.id,
     }),
+    previousDebt: r.one.previousDebts({ from: r.transactions.previousDebtId, to: r.previousDebts.id }),
     createdByUser: r.one.users({ from: r.transactions.createdBy, to: r.users.id, optional: false }),
     deletedByUser: r.one.users({ from: r.transactions.deletedBy, to: r.users.id }),
+  },
+  previousDebts: {
+    property: r.one.properties({ from: r.previousDebts.propertyId, to: r.properties.id, optional: false }),
+    payments: r.many.transactions({ from: r.previousDebts.id, to: r.transactions.previousDebtId }),
   },
 
   amenities: {

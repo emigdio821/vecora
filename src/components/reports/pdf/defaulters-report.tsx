@@ -1,8 +1,10 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
-import { COLOR, formatLongDay, monthRuns } from '@/components/reports/common'
+import { COLOR, formatLongDay } from '@/components/reports/common'
 import {
+  defaulterMonths,
   formatOwed,
   owedMonthCount,
+  reportedPeriods,
   rowTint,
   SEVERE_MONTHS,
   WARNING_MONTHS,
@@ -84,7 +86,7 @@ export function DefaultersReportDocument({
 }: DefaultersReportDocumentProps) {
   const locale = { locale: language }
   const today = formatLongDay(report.today, language)
-  const periodNames = report.periods.map((period) => period.name).join(', ')
+  const periodNames = reportedPeriods(report, language)
   const owedMonths = owedMonthCount(report)
 
   return (
@@ -122,7 +124,7 @@ export function DefaultersReportDocument({
           )}
         </View>
 
-        {report.months === 0 && (
+        {report.months === 0 && report.defaulters.length === 0 && (
           <Text style={styles.empty}>{m.reports_defaulters_nothing_due({}, locale)}</Text>
         )}
         {report.months > 0 && report.defaulters.length === 0 && (
@@ -144,7 +146,7 @@ export function DefaultersReportDocument({
             </View>
 
             {report.defaulters.map((house) => {
-              const tint = rowTint(house.months.length)
+              const tint = rowTint(house.monthCount)
               return (
                 // Rows never split across pages.
                 <View
@@ -153,9 +155,9 @@ export function DefaultersReportDocument({
                   wrap={false}
                 >
                   <Text style={[styles.cell, { width: COLUMN.house }]}>{house.house}</Text>
-                  <Text style={[styles.cell, { flex: 1 }]}>{monthRuns(house.months, language)}</Text>
+                  <Text style={[styles.cell, { flex: 1 }]}>{defaulterMonths(house, language)}</Text>
                   <Text style={[styles.cell, { width: COLUMN.count, textAlign: 'right' }]}>
-                    {String(house.months.length)}
+                    {String(house.monthCount)}
                   </Text>
                   <Text style={[styles.cell, { width: COLUMN.amount, textAlign: 'right' }]}>
                     {formatOwed(house.owed, currency, language)}

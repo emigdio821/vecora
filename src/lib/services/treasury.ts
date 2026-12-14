@@ -1,11 +1,12 @@
 // The ledger's rules (see the model in src/lib/db/schema/treasury.ts):
 //
 //   * Every movement belongs to the period that covers its day.
-//   * A row of a system category (fees, late fees, bookings) is written by
-//     the action it comes from: recordFeePayment here, the bookings in
-//     ./presidency.ts. Typed by hand it would miss its month, house or
-//     booking, so the ledger refuses it, and only lets its receipt details
-//     change afterwards.
+//   * A row of a system category (fees, late fees, bookings, previous debts)
+//     is written by the action it comes from: recordFeePayment and
+//     chargeLateFee here, the bookings in ./presidency.ts, the previous debts'
+//     payments in ./previous-debts.ts. Typed by hand it would miss its month,
+//     house, booking or debt, so the ledger refuses it, and only lets its
+//     receipt details change afterwards.
 //   * A transfer always carries its reference.
 //   * New amounts take the HOA's currency; a fee takes its period's.
 import { and, eq, inArray, isNull } from 'drizzle-orm'
@@ -74,6 +75,14 @@ export function requireReference(paymentMethod: PaymentMethod, reference: string
   }
 }
 
+/**
+ * The day a month's fee is due ("2026-11-10" for "2026-11-01" and day 10).
+ * Paying on it is on time; anything after is late.
+ */
+export function feeDueOn(feeMonth: string, dueDay: number): string {
+  return `${feeMonth.slice(0, 8)}${String(dueDay).padStart(2, '0')}`
+}
+
 export interface FeePaymentInput {
   propertyId: string
   /** First days of the months paid ("YYYY-MM-01"). */
@@ -83,8 +92,10 @@ export interface FeePaymentInput {
   paymentMethod: PaymentMethod
   reference: string | null
   notes: string | null
-  /** Months of this receipt whose late fee the board forgave. */
+  /** Late months of this receipt whose late fee the board forgave. */
   waivedMonths?: string[]
+  /** Late months of this receipt whose late fee wasn't paid with it: still owed, charged later. */
+  owedMonths?: string[]
   /** Forces the late fee on (or off) for every month, instead of the due-day rule. */
   applyLateFee?: boolean
 }
@@ -97,7 +108,8 @@ export interface FeePaymentSummary {
 
 /**
  * One paper receipt of a house: a fee row per month paid, plus a late-fee row
- * for each month paid after its due day (unless forgiven). All in the period
+ * for each month paid after its due day, unless forgiven (the fee row says so)
+ * or left owed (nothing says so: chargeLateFee takes it later). All in the period
  * of the payment's day, at its rates and in its currency. Every row shares
  * the folio and, written in one transaction, the created_at that makes them
  * one receipt (transactions_folio_one_receipt).
@@ -126,12 +138,23 @@ export async function recordFeePayment(
   const feeCategoryId = await systemCategoryId(tx, 'fee')
   const lateFeeCategoryId = await systemCategoryId(tx, 'late_fee')
   const waived = new Set(input.waivedMonths ?? [])
+  const owed = new Set(input.owedMonths ?? [])
 
   const rows: Array<typeof transactions.$inferInsert> = []
   const summary: FeePaymentSummary = { feeCount: 0, lateFeeCount: 0, total: 0 }
 
   for (const feeMonth of input.feeMonths) {
     const label = monthLabel(feeMonth)
+
+    let isLate = input.occurredOn > feeDueOn(feeMonth, period.dueDay)
+    if (input.applyLateFee !== undefined) {
+      isLate = input.applyLateFee
+    }
+    const chargesLateFee = isLate && period.lateFee > 0
+    // Forgiving wins over owing: a month marked both owes nothing.
+    const isWaived = chargesLateFee && waived.has(feeMonth)
+    const isOwed = chargesLateFee && !isWaived && owed.has(feeMonth)
+
     const shared = {
       kind: 'income' as const,
       periodId: period.id,
@@ -149,19 +172,14 @@ export async function recordFeePayment(
       ...shared,
       categoryId: feeCategoryId,
       amount: period.monthlyFee,
+      lateFeeWaived: isWaived,
       description: `Cuota ${label}`,
       notes: input.notes,
     })
     summary.feeCount = summary.feeCount + 1
     summary.total = summary.total + period.monthlyFee
 
-    // Due on the period's due day of the month paid; anything after is late.
-    const dueOn = `${feeMonth.slice(0, 8)}${String(period.dueDay).padStart(2, '0')}`
-    let isLate = input.occurredOn > dueOn
-    if (input.applyLateFee !== undefined) {
-      isLate = input.applyLateFee
-    }
-    if (isLate && !waived.has(feeMonth) && period.lateFee > 0) {
+    if (chargesLateFee && !isWaived && !isOwed) {
       rows.push({
         ...shared,
         categoryId: lateFeeCategoryId,
@@ -196,6 +214,108 @@ export async function paidFeeMonths(
       ),
     )
   return paid.flatMap((row) => (row.feeMonth ? [row.feeMonth] : [])).sort()
+}
+
+/** A live fee row, with what its late fee would be: its own period's, as recordFeePayment charged it. */
+async function liveFee(tx: Transaction, feeId: string) {
+  const [fee] = await tx
+    .select({
+      id: transactions.id,
+      propertyId: transactions.propertyId,
+      feeMonth: transactions.feeMonth,
+      currency: transactions.currency,
+      lateFee: periods.lateFee,
+    })
+    .from(transactions)
+    .innerJoin(transactionCategories, eq(transactionCategories.id, transactions.categoryId))
+    .innerJoin(periods, eq(periods.id, transactions.periodId))
+    .where(
+      and(eq(transactions.id, feeId), eq(transactionCategories.key, 'fee'), isNull(transactions.deletedAt)),
+    )
+    .limit(1)
+  if (!fee || !fee.propertyId || !fee.feeMonth) {
+    throw new ServiceError('not_found', `fee ${feeId}`)
+  }
+  return { ...fee, propertyId: fee.propertyId, feeMonth: fee.feeMonth }
+}
+
+export interface LateFeeChargeInput {
+  /** The fee row whose month the late fee is for. */
+  feeId: string
+  occurredOn: string
+  folio: string
+  paymentMethod: PaymentMethod
+  reference: string | null
+  notes: string | null
+}
+
+/**
+ * A late fee paid after its fee, on its own receipt: the one left owed (or
+ * forgotten) when the fee was recorded. At the fee's period's rate and in its
+ * currency; in the period of the day it's paid, like every movement. Charging
+ * a forgiven one takes the pardon back.
+ */
+export async function chargeLateFee(
+  tx: Transaction,
+  actor: Actor,
+  input: LateFeeChargeInput,
+): Promise<{ id: string; amount: number }> {
+  requireReference(input.paymentMethod, input.reference)
+  const fee = await liveFee(tx, input.feeId)
+  if (fee.lateFee <= 0) {
+    throw new ServiceError('late_fee_not_owed', fee.feeMonth)
+  }
+  const period = await periodCovering(tx, input.occurredOn)
+  const lateFeeCategoryId = await systemCategoryId(tx, 'late_fee')
+
+  // A month has one late fee at most (transactions_one_per_house_month_category).
+  const [existing] = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.propertyId, fee.propertyId),
+        eq(transactions.feeMonth, fee.feeMonth),
+        eq(transactions.categoryId, lateFeeCategoryId),
+        isNull(transactions.deletedAt),
+      ),
+    )
+    .limit(1)
+  if (existing) {
+    throw new ServiceError('late_fee_not_owed', fee.feeMonth)
+  }
+
+  const [created] = await tx
+    .insert(transactions)
+    .values({
+      kind: 'income',
+      categoryId: lateFeeCategoryId,
+      periodId: period.id,
+      propertyId: fee.propertyId,
+      amount: fee.lateFee,
+      currency: fee.currency,
+      occurredOn: input.occurredOn,
+      feeMonth: fee.feeMonth,
+      paymentMethod: input.paymentMethod,
+      folio: input.folio,
+      reference: input.reference,
+      description: `Recargo ${monthLabel(fee.feeMonth)}`,
+      notes: input.notes,
+      createdBy: actor.id,
+    })
+    .returning({ id: transactions.id })
+
+  await tx.update(transactions).set({ lateFeeWaived: false }).where(eq(transactions.id, fee.id))
+  return { id: created.id, amount: fee.lateFee }
+}
+
+/**
+ * Forgives the late fee of a fee's month, or takes the pardon back so it's
+ * owed again. Only the mark changes: a late fee already paid stays paid.
+ */
+export async function setLateFeeWaived(tx: Transaction, feeId: string, waived: boolean): Promise<void> {
+  const fee = await liveFee(tx, feeId)
+  await tx.update(transactions).set({ lateFeeWaived: waived }).where(eq(transactions.id, fee.id))
 }
 
 /** A category the ledger may take by hand: of the row's kind, and not a system one. */

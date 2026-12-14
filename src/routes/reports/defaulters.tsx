@@ -56,6 +56,7 @@ async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const input = defaultersReportSchema.safeParse({
     periodIds: searchParams.getAll('period'),
+    previousDebts: searchParams.get('previous') === '1',
     format: searchParams.get('format') ?? undefined,
   })
   if (!input.success) {
@@ -66,8 +67,13 @@ async function GET(request: Request) {
   }
 
   const today = residentialToday()
+  const { periodIds, previousDebts } = input.data
+  let picked: string[] | null = periodIds
+  if (periodIds.length === 0 && !previousDebts) {
+    picked = null
+  }
   const [report, settings] = await Promise.all([
-    defaultersReport(db, { periodIds: input.data.periodIds, today }),
+    defaultersReport(db, { periodIds: picked, includePreviousDebts: previousDebts, today }),
     getSettings(),
   ]).catch((error: unknown) => {
     console.error('defaulters_report failed', error)

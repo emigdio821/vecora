@@ -52,7 +52,7 @@ import { housesPickerQueryOptions } from '@/tanstack-queries/houses'
 import { PRESIDENCY_QUERY_KEY, periodsQueryOptions } from '@/tanstack-queries/presidency'
 import { TREASURY_QUERY_KEY } from '@/tanstack-queries/treasury'
 import { PAYMENT_METHOD_ITEMS } from '../../kind'
-import { WaiveLateFees } from './waive-late-fees'
+import { LateFeeChoices } from './late-fee-choices'
 
 const FORM_ID = 'record-fee-form'
 
@@ -66,6 +66,7 @@ function defaultValues(): RecordFeePaymentInput {
     reference: '',
     notes: '',
     waivedMonths: [],
+    owedMonths: [],
   }
 }
 
@@ -94,9 +95,9 @@ export function RecordFeeDrawer({ open, onOpenChange, ...props }: RecordFeeDrawe
     resolver: zodResolver(recordFeePaymentSchema),
     defaultValues: defaultValues(),
   })
-  const [feeMonths, occurredOn, paymentMethod, waivedMonths] = useWatch({
+  const [feeMonths, occurredOn, paymentMethod, waivedMonths, owedMonths] = useWatch({
     control: form.control,
-    name: ['feeMonths', 'occurredOn', 'paymentMethod', 'waivedMonths'],
+    name: ['feeMonths', 'occurredOn', 'paymentMethod', 'waivedMonths', 'owedMonths'],
   })
 
   // Mirror of the service's rules, so the treasurer sees the total before saving.
@@ -104,31 +105,44 @@ export function RecordFeeDrawer({ open, onOpenChange, ...props }: RecordFeeDrawe
     const period = periods ? periodFor(periods, occurredOn) : undefined
     if (!period) return null
 
-    const lateMonths = lateMonthsOf(period, feeMonths, occurredOn)
+    // A period without a late fee has nothing to charge, owe or forgive.
+    let lateMonths: string[] = []
+    if (period.lateFee > 0) {
+      lateMonths = lateMonthsOf(period, feeMonths, occurredOn)
+    }
     const waivedCount = lateMonths.filter((month) => waivedMonths.includes(month)).length
-    const lateFees = (lateMonths.length - waivedCount) * period.lateFee
+    const owedCount = lateMonths.filter(
+      (month) => owedMonths.includes(month) && !waivedMonths.includes(month),
+    ).length
+    const chargedCount = lateMonths.length - waivedCount - owedCount
+    const lateFees = chargedCount * period.lateFee
 
     return {
       period,
       lateMonths,
+      chargedCount,
       waivedCount,
+      owedCount,
       fees: feeMonths.length * period.monthlyFee,
       lateFees,
       total: feeMonths.length * period.monthlyFee + lateFees,
     }
-  }, [periods, feeMonths, occurredOn, waivedMonths])
+  }, [periods, feeMonths, occurredOn, waivedMonths, owedMonths])
 
   /**
-   * Keeps only the waived months that are still late with these months and this date:
-   * one dropped and picked again (or late again after a date change) starts charged.
+   * Keeps only the forgiven and owed months that are still late with these months and
+   * this date: one dropped and picked again (or late again after a date change) starts charged.
    */
-  function keepLateWaivedMonths(nextFeeMonths: string[], nextOccurredOn: string) {
+  function keepLateChoices(nextFeeMonths: string[], nextOccurredOn: string) {
     const period = periods ? periodFor(periods, nextOccurredOn) : undefined
     const lateMonths = period ? lateMonthsOf(period, nextFeeMonths, nextOccurredOn) : []
-    const current = form.getValues('waivedMonths')
     form.setValue(
       'waivedMonths',
-      current.filter((month) => lateMonths.includes(month)),
+      form.getValues('waivedMonths').filter((month) => lateMonths.includes(month)),
+    )
+    form.setValue(
+      'owedMonths',
+      form.getValues('owedMonths').filter((month) => lateMonths.includes(month)),
     )
   }
 
@@ -264,7 +278,7 @@ export function RecordFeeDrawer({ open, onOpenChange, ...props }: RecordFeeDrawe
                     onValueChange={(value: string[]) => {
                       const sorted = [...value].sort()
                       field.onChange(sorted)
-                      keepLateWaivedMonths(sorted, occurredOn)
+                      keepLateChoices(sorted, occurredOn)
                     }}
                     inputRef={field.ref}
                     disabled={isBusy}
@@ -357,7 +371,7 @@ export function RecordFeeDrawer({ open, onOpenChange, ...props }: RecordFeeDrawe
                           value={field.value}
                           onChange={(day) => {
                             field.onChange(day)
-                            keepLateWaivedMonths(feeMonths, day)
+                            keepLateChoices(feeMonths, day)
                             setDateOpen(false)
                           }}
                         />
@@ -448,18 +462,16 @@ export function RecordFeeDrawer({ open, onOpenChange, ...props }: RecordFeeDrawe
             )}
 
             {preview && preview.lateMonths.length > 0 && (
-              <Controller
-                name="waivedMonths"
-                control={form.control}
-                render={({ field }) => (
-                  <WaiveLateFees
-                    lateMonths={preview.lateMonths}
-                    dueDay={preview.period.dueDay}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    disabled={isBusy}
-                  />
-                )}
+              <LateFeeChoices
+                lateMonths={preview.lateMonths}
+                dueDay={preview.period.dueDay}
+                waived={waivedMonths}
+                owed={owedMonths}
+                onChange={(next) => {
+                  form.setValue('waivedMonths', next.waived)
+                  form.setValue('owedMonths', next.owed)
+                }}
+                disabled={isBusy}
               />
             )}
 
@@ -497,10 +509,12 @@ export function RecordFeeDrawer({ open, onOpenChange, ...props }: RecordFeeDrawe
                       <>
                         <dt className="text-muted-foreground">
                           {m.treasury_late_fees_of({
-                            count: preview.lateMonths.length,
+                            count: preview.chargedCount,
                             amount: formatCurrency(preview.period.lateFee, preview.period.currency),
                           })}
                           {preview.waivedCount > 0 && ` ${m.treasury_waived({ count: preview.waivedCount })}`}
+                          {preview.owedCount > 0 &&
+                            ` ${m.treasury_late_fees_owed({ count: preview.owedCount })}`}
                         </dt>
                         <dd className="text-right">
                           {formatCurrency(preview.lateFees, preview.period.currency)}

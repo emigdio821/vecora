@@ -6,6 +6,7 @@
   "logs_section_property_residents": "Houses and residents",
   "logs_section_document_templates": "Document templates",
   "logs_section_vehicles": "Vehicles",
+  "logs_section_previous_debts": "Previous debts",
 
   "logs_action_created": "Created",
   "logs_action_updated": "Edited",
@@ -50,6 +51,9 @@
   "logs_field_currency": "Currency",
   "logs_field_reserved_on": "Reservation date",
   "logs_field_fee_month": "Fee month",
+  "logs_field_late_fee_waived": "Late fee waived",
+  "logs_field_from_month": "From",
+  "logs_field_to_month": "To",
   "logs_field_rejection_reason": "Rejection reason",
   "logs_field_transaction": "Transaction",
   "logs_field_amenity": "Area",

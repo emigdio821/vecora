@@ -74,6 +74,7 @@ What each section is called on screen. Docs and comments use the English name.
 | Home             | "Inicio"             | `/`                                                   |
 | Treasury         | "Tesorería"          | `/treasury`                                           |
 | - Transactions   | "Movimientos"        | `?tab=transactions`                                   |
+| - Previous debts | "Adeudos anteriores" | `?tab=previous-debts`                                 |
 | - Categories     | "Categorías"         | `?tab=categories`                                     |
 | Presidency       | "Presidencia"        | `/presidency`                                         |
 | - Periods        | "Periodos"           | `?tab=periods`                                        |

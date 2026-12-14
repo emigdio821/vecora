@@ -42,6 +42,14 @@ export const SERVICE_ERROR_CODES = [
   'already_member',
   /** Writing a template someone else saved, without being an admin. */
   'not_author',
+  /** Charging a late fee for a month that already has one, or whose period charges none. */
+  'late_fee_not_owed',
+  /** A previous debt over months a period covers: those are the app's to count. */
+  'previous_debt_in_period',
+  /** Paying more than a previous debt has left, or lowering it below what's paid. */
+  'previous_debt_overpaid',
+  /** Deleting a previous debt that has payments, even deleted ones. */
+  'previous_debt_has_payments',
 ] as const
 
 export type ServiceErrorCode = (typeof SERVICE_ERROR_CODES)[number]

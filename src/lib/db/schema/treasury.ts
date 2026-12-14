@@ -12,6 +12,11 @@
 //     in the custom migration).
 //   * Every amount keeps the currency it was recorded in, so totals are per
 //     currency.
+//   * A fee paid late without its late fee either still owes it or had it
+//     forgiven (lateFeeWaived). The defaulters report tells them apart.
+//   * A previous debt is what a house already owed when the app started: months
+//     before the first period, at an amount the treasurer sets. Its payments are
+//     income in the previous-debt category, tied to it (previousDebtId).
 //
 // Transactions are soft-deleted and never purged: money questions from years
 // back must stay answerable.
@@ -70,7 +75,13 @@ export const periods = pgTable(
 )
 
 /** Keys of the categories the app itself needs to find. */
-export const SYSTEM_CATEGORY_KEYS = ['fee', 'late_fee', 'amenity_fee', 'amenity_refund'] as const
+export const SYSTEM_CATEGORY_KEYS = [
+  'fee',
+  'late_fee',
+  'amenity_fee',
+  'amenity_refund',
+  'previous_debt',
+] as const
 
 export type SystemCategoryKey = (typeof SYSTEM_CATEGORY_KEYS)[number]
 
@@ -101,6 +112,45 @@ export const transactionCategories = pgTable(
   ],
 )
 
+// What a house owed from before the app: one per house, over months before the
+// first period. Deleted only while no payment (live or not) points at it.
+export const previousDebts = pgTable(
+  'previous_debts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    propertyId: uuid('property_id')
+      .notNull()
+      .references(() => properties.id, { onDelete: 'restrict' }),
+    /** First day of the first month owed. */
+    fromMonth: date('from_month').notNull(),
+    /** First day of the last month owed. */
+    toMonth: date('to_month').notNull(),
+    /** What the house owed for those months, fees and late fees together, as the old board left it. */
+    amount: numeric('amount', { mode: 'number', precision: 12, scale: 2 }).notNull(),
+    /** The HOA's when it was entered; its payments are in it too. */
+    currency: currencyCode('currency').notNull(),
+    notes: text('notes'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('previous_debts_property_unique').on(table.propertyId),
+    check('previous_debts_amount_positive', sql`${table.amount} > 0`),
+    check('previous_debts_months_ordered', sql`${table.toMonth} >= ${table.fromMonth}`),
+    check(
+      'previous_debts_months_first_day',
+      sql`extract(day from ${table.fromMonth}) = 1 and extract(day from ${table.toMonth}) = 1`,
+    ),
+    check('previous_debts_notes_not_blank', sql`${table.notes} is null or btrim(${table.notes}) <> ''`),
+  ],
+)
+
 // Every foreign key restricts a hard delete: history outlives what it points at.
 export const transactions = pgTable(
   'transactions',
@@ -122,6 +172,10 @@ export const transactions = pgTable(
     occurredOn: date('occurred_on').notNull(),
     /** Fees and their late fees: the first day of the month paid for. */
     feeMonth: date('fee_month'),
+    /** Fees only: the board forgave this month's late fee, so it isn't owed. */
+    lateFeeWaived: boolean('late_fee_waived').default(false).notNull(),
+    /** Payments of a previous debt: the debt they pay off. */
+    previousDebtId: uuid('previous_debt_id').references(() => previousDebts.id, { onDelete: 'restrict' }),
     paymentMethod: paymentMethod('payment_method').default('cash').notNull(),
     /** Number of the paper receipt; shared by every line of it. */
     folio: text('folio'),
@@ -165,6 +219,9 @@ export const transactions = pgTable(
     index('transactions_amenity_reservation_id_idx')
       .on(table.amenityReservationId)
       .where(sql`${table.amenityReservationId} is not null`),
+    index('transactions_previous_debt_id_idx')
+      .on(table.previousDebtId)
+      .where(sql`${table.previousDebtId} is not null`),
     index('transactions_folio_idx')
       .on(table.folio)
       .where(sql`${table.folio} is not null`),
@@ -197,6 +254,14 @@ export const transactions = pgTable(
     check(
       'transactions_fee_month_needs_property',
       sql`${table.feeMonth} is null or (${table.kind} = 'income' and ${table.propertyId} is not null)`,
+    ),
+    check(
+      'transactions_previous_debt_needs_property',
+      sql`${table.previousDebtId} is null or (${table.kind} = 'income' and ${table.propertyId} is not null)`,
+    ),
+    check(
+      'transactions_late_fee_waived_needs_month',
+      sql`not ${table.lateFeeWaived} or ${table.feeMonth} is not null`,
     ),
   ],
 )

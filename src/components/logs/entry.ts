@@ -25,6 +25,9 @@ export const SECTION_LABEL: Record<string, string> = {
   get transactions() {
     return m.common_section_transactions()
   },
+  get previous_debts() {
+    return m.logs_section_previous_debts()
+  },
   get transaction_categories() {
     return m.logs_section_transaction_categories()
   },
@@ -270,6 +273,12 @@ export function entrySummary(entry: LogEntryQueryData): string {
     }
     case 'properties':
       return m.common_house_label({ number: label })
+    // The trigger gives previous debts no label: the refs have its house, the row its amount.
+    case 'previous_debts': {
+      const house = refName(entry, row.property_id)
+      const summary = house ? m.common_house_label({ number: house }) : m.logs_section_previous_debts()
+      return row.amount == null ? summary : `${summary} - ${formatAmount(row, row.amount)}`
+    }
     // The trigger gives vehicles no label: the row has the plate, and the refs its house.
     case 'vehicles': {
       const plate = asText(row.plate)
@@ -407,6 +416,15 @@ const FIELD_LABEL: Record<string, string> = {
   get fee_month() {
     return m.logs_field_fee_month()
   },
+  get late_fee_waived() {
+    return m.logs_field_late_fee_waived()
+  },
+  get from_month() {
+    return m.logs_field_from_month()
+  },
+  get to_month() {
+    return m.logs_field_to_month()
+  },
   get payment_method() {
     return m.common_field_payment_method()
   },
@@ -502,14 +520,16 @@ export function fieldLabel(field: string, tableName: string) {
 }
 
 /**
- * Bookkeeping columns nobody needs to see: `key` is a category's internal code, and the
- * rest of the account's are Better Auth's (the app neither verifies emails nor bans).
+ * Bookkeeping columns nobody needs to see: `key` is a category's internal code, a
+ * payment's previous debt is already in its description, and the rest of the
+ * account's are Better Auth's (the app neither verifies emails nor bans).
  */
 const HIDDEN_FIELDS = new Set([
   'id',
   'updated_at',
   'singleton',
   'key',
+  'previous_debt_id',
   'email_verified',
   'image',
   'banned',
@@ -594,7 +614,7 @@ export function formatFieldValue(entry: LogEntryQueryData, field: string, value:
   if (typeof value === 'boolean') return value ? m.common_yes() : m.common_no()
   const text = asText(value)
   if (CURRENCY_FIELDS.has(field)) return formatAmount(entryRow(entry), value)
-  if (field === 'fee_month') return formatMonth(text)
+  if (field === 'fee_month' || field === 'from_month' || field === 'to_month') return formatMonth(text)
   if (field === 'role') return rolesText(value)
   if (DAY_FIELDS.has(field)) return formatDay(text)
   if (TIMESTAMP_FIELDS.has(field)) return formatDate(text)

@@ -18,16 +18,23 @@ import {
   treasuryPeriodSummary,
 } from '@/lib/db/schema'
 import { isServiceError } from '@/lib/services/errors'
+import * as previousDebts from '@/lib/services/previous-debts'
 import * as treasury from '@/lib/services/treasury'
 import { systemCategorySource } from '@/lib/system-categories'
 import { formatMonth } from '@/lib/utils'
 import {
   type CategoryInput,
+  type ChargeLateFeeInput,
   categorySchema,
+  chargeLateFeeSchema,
   type CreateTransactionInput,
   createTransactionSchema,
   type PeriodInput,
+  type PreviousDebtInput,
+  type PreviousDebtPaymentInput,
   periodSchema,
+  previousDebtPaymentSchema,
+  previousDebtSchema,
   type RecordFeePaymentInput,
   recordFeePaymentSchema,
   type UpdateTransactionInput,
@@ -50,10 +57,14 @@ function toMessage(error: unknown, fallback: string) {
       no_period: m.treasury_error_no_period(),
       category_kind: m.treasury_error_category_kind_mismatch(),
       transfer_needs_reference: m.treasury_reference_required(),
+      late_fee_not_owed: m.treasury_error_late_fee_not_owed(),
+      previous_debt_overpaid: m.treasury_error_previous_debt_overpaid(),
+      previous_debt_has_payments: m.treasury_error_previous_debt_has_payments(),
     },
     constraints: {
       transactions_one_per_house_month_category: m.treasury_error_fee_month_taken(),
       transactions_one_per_amenity_reservation_category: m.treasury_error_reservation_paid(),
+      previous_debts_property_unique: m.treasury_error_previous_debt_taken(),
       transaction_categories_name_unique: m.treasury_error_category_name_taken(),
       // A fee or late-fee category can be renamed, never retired.
       transaction_categories_system_active: m.treasury_error_category_system_active(),
@@ -80,6 +91,8 @@ const fetchTransactionsFn = createServerFn()
         currency: true,
         occurredOn: true,
         feeMonth: true,
+        lateFeeWaived: true,
+        previousDebtId: true,
         paymentMethod: true,
         folio: true,
         reference: true,
@@ -90,8 +103,21 @@ const fetchTransactionsFn = createServerFn()
       },
       with: {
         category: { columns: { id: true, name: true, key: true } },
-        period: { columns: { id: true, name: true } },
+        // Its rules: whether a fee was paid late, and what its late fee is.
+        period: { columns: { id: true, name: true, dueDay: true, lateFee: true } },
         property: { columns: { id: true, number: true } },
+      },
+      extras: {
+        /** Fees: their month has a live late fee. */
+        lateFeeCharged: (table) => sql<boolean>`(
+          ${table.feeMonth} is not null and exists (
+            select 1 from transactions lf
+            join transaction_categories lc on lc.id = lf.category_id and lc.key = 'late_fee'
+            where lf.property_id = ${table.propertyId}
+              and lf.fee_month = ${table.feeMonth}
+              and lf.deleted_at is null
+          )
+        )`,
       },
       where: { deletedAt: { isNull: true } },
       orderBy: { occurredOn: 'desc', createdAt: 'desc' },
@@ -173,8 +199,9 @@ const recordFeePaymentFn = createServerFn({ method: 'POST' })
     }
 
     const { propertyId, feeMonths, occurredOn, paymentMethod, folio, reference, notes } = parsed.data
-    // Only months on this receipt: one left over from an earlier pick can't forgive anything else.
+    // Only months on this receipt: one left over from an earlier pick can't forgive (or owe) anything else.
     const waivedMonths = parsed.data.waivedMonths.filter((month) => feeMonths.includes(month))
+    const owedMonths = parsed.data.owedMonths.filter((month) => feeMonths.includes(month))
 
     try {
       const summary = await transactionAs(context.user.id, (tx) =>
@@ -187,6 +214,7 @@ const recordFeePaymentFn = createServerFn({ method: 'POST' })
           reference: reference || null,
           notes: notes || null,
           waivedMonths,
+          owedMonths,
         }),
       )
       return { data: summary }
@@ -353,13 +381,19 @@ const restoreTransactionsFn = createServerFn({ method: 'POST' })
 
     let restored: Array<{ id: string }>
     try {
-      restored = await transactionAs(context.user.id, (tx) =>
-        tx
+      restored = await transactionAs(context.user.id, async (tx) => {
+        const rows = await tx
           .update(transactions)
           .set({ deletedAt: null, deletedBy: null })
           .where(and(inArray(transactions.id, uniqueIds), isNotNull(transactions.deletedAt)))
-          .returning({ id: transactions.id }),
-      )
+          .returning({ id: transactions.id, previousDebtId: transactions.previousDebtId })
+        // A previous debt may have been paid again meanwhile: a payment back can't take it past zero.
+        const debtIds = [...new Set(rows.flatMap((row) => (row.previousDebtId ? [row.previousDebtId] : [])))]
+        if (debtIds.length > 0) {
+          await previousDebts.requireNotOverpaid(tx, debtIds)
+        }
+        return rows
+      })
     } catch (error) {
       const message = toMessage(error, m.treasury_error_restore_transactions_failed())
       if (isTaken(error)) {
@@ -375,6 +409,193 @@ const restoreTransactionsFn = createServerFn({ method: 'POST' })
   })
 
 export const restoreTransactions = (ids: string[]) => restoreTransactionsFn({ data: ids })
+
+// ---------------------------------------------------------------------------
+// late fees after the fee
+// ---------------------------------------------------------------------------
+
+/** The late fee of a fee's month, on its own receipt: one left owed, forgotten or forgiven. */
+const chargeLateFeeFn = createServerFn({ method: 'POST' })
+  .middleware([transactionWrite])
+  .validator((input: ChargeLateFeeInput) => input)
+  .handler(async ({ data: input, context }): Promise<ActionResult<{ id: string; amount: number }>> => {
+    const parsed = chargeLateFeeSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: m.common_form_invalid() }
+    }
+
+    const { feeId, occurredOn, paymentMethod, folio, reference, notes } = parsed.data
+    try {
+      const charged = await transactionAs(context.user.id, (tx) =>
+        treasury.chargeLateFee(tx, context.user, {
+          feeId,
+          occurredOn,
+          folio,
+          paymentMethod,
+          reference: reference || null,
+          notes: notes || null,
+        }),
+      )
+      return { data: charged }
+    } catch (error) {
+      if (isServiceError(error) && error.code === 'not_found') {
+        return { error: m.treasury_error_transaction_gone() }
+      }
+      // Charged by someone else meanwhile: the month has its late fee.
+      if (databaseError(error).constraint === 'transactions_one_per_house_month_category') {
+        return { error: m.treasury_error_late_fee_not_owed() }
+      }
+      return { error: toMessage(error, m.treasury_error_charge_late_fee_failed()) }
+    }
+  })
+
+export const chargeLateFee = (input: ChargeLateFeeInput) => chargeLateFeeFn({ data: input })
+
+/** Forgives a fee month's late fee, or takes the pardon back so it's owed again. */
+const setLateFeeWaivedFn = createServerFn({ method: 'POST' })
+  .middleware([transactionWrite])
+  .validator((data: { feeId: string; waived: boolean }) => data)
+  .handler(async ({ data, context }): Promise<ActionResult<{ waived: boolean }>> => {
+    try {
+      await transactionAs(context.user.id, (tx) => treasury.setLateFeeWaived(tx, data.feeId, data.waived))
+      return { data: { waived: data.waived } }
+    } catch (error) {
+      if (isServiceError(error) && error.code === 'not_found') {
+        return { error: m.treasury_error_transaction_gone() }
+      }
+      return { error: toMessage(error, m.treasury_error_waive_late_fee_failed()) }
+    }
+  })
+
+export const setLateFeeWaived = (feeId: string, waived: boolean) =>
+  setLateFeeWaivedFn({ data: { feeId, waived } })
+
+// ---------------------------------------------------------------------------
+// previous debts
+// ---------------------------------------------------------------------------
+
+/** The months must come before the first period's: from then on the app counts them. */
+function previousDebtMessage(error: unknown, fallback: string) {
+  if (isServiceError(error) && error.code === 'previous_debt_in_period') {
+    return m.treasury_error_previous_debt_in_period({ month: formatMonth(error.detail ?? '') })
+  }
+  if (isServiceError(error) && error.code === 'not_found') {
+    return m.treasury_error_previous_debt_gone()
+  }
+  return toMessage(error, fallback)
+}
+
+const fetchPreviousDebtsFn = createServerFn()
+  .middleware([boardMiddleware])
+  .handler(() => previousDebts.listPreviousDebts(db))
+
+export const fetchPreviousDebts = () => fetchPreviousDebtsFn()
+
+const createPreviousDebtFn = createServerFn({ method: 'POST' })
+  .middleware([transactionWrite])
+  .validator((input: PreviousDebtInput) => input)
+  .handler(async ({ data: input, context }): Promise<ActionResult<{ id: string }>> => {
+    const parsed = previousDebtSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: m.common_form_invalid() }
+    }
+
+    const { propertyId, fromMonth, toMonth, amount, notes } = parsed.data
+    try {
+      const created = await transactionAs(context.user.id, (tx) =>
+        previousDebts.createPreviousDebt(tx, context.user, {
+          propertyId,
+          fromMonth,
+          toMonth,
+          amount,
+          notes: notes || null,
+        }),
+      )
+      return { data: created }
+    } catch (error) {
+      return { error: previousDebtMessage(error, m.treasury_error_create_previous_debt_failed()) }
+    }
+  })
+
+export const createPreviousDebt = (input: PreviousDebtInput) => createPreviousDebtFn({ data: input })
+
+/** Its months, amount and notes; the house stays (it's in the payments too). */
+const updatePreviousDebtFn = createServerFn({ method: 'POST' })
+  .middleware([transactionWrite])
+  .validator((data: { id: string; input: PreviousDebtInput }) => data)
+  .handler(async ({ data: { id, input }, context }): Promise<ActionResult<{ id: string }>> => {
+    const parsed = previousDebtSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: m.common_form_invalid() }
+    }
+
+    const { fromMonth, toMonth, amount, notes } = parsed.data
+    try {
+      const updated = await transactionAs(context.user.id, (tx) =>
+        previousDebts.updatePreviousDebt(tx, id, { fromMonth, toMonth, amount, notes: notes || null }),
+      )
+      if (!updated) {
+        return { error: m.treasury_error_previous_debt_gone() }
+      }
+      return { data: updated }
+    } catch (error) {
+      return { error: previousDebtMessage(error, m.treasury_error_update_previous_debt_failed()) }
+    }
+  })
+
+export const updatePreviousDebt = (id: string, input: PreviousDebtInput) =>
+  updatePreviousDebtFn({ data: { id, input } })
+
+const deletePreviousDebtFn = createServerFn({ method: 'POST' })
+  .middleware([transactionWrite])
+  .validator((id: string) => id)
+  .handler(async ({ data: id, context }): Promise<ActionResult<{ id: string }>> => {
+    try {
+      const deleted = await transactionAs(context.user.id, (tx) => previousDebts.deletePreviousDebt(tx, id))
+      if (!deleted) {
+        return { error: m.treasury_error_previous_debt_gone() }
+      }
+      return { data: deleted }
+    } catch (error) {
+      if (databaseError(error).code === FK_VIOLATION) {
+        return { error: m.treasury_error_previous_debt_has_payments() }
+      }
+      return { error: previousDebtMessage(error, m.treasury_error_delete_previous_debt_failed()) }
+    }
+  })
+
+export const deletePreviousDebt = (id: string) => deletePreviousDebtFn({ data: id })
+
+const recordPreviousDebtPaymentFn = createServerFn({ method: 'POST' })
+  .middleware([transactionWrite])
+  .validator((input: PreviousDebtPaymentInput) => input)
+  .handler(async ({ data: input, context }): Promise<ActionResult<{ id: string; remaining: number }>> => {
+    const parsed = previousDebtPaymentSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: m.common_form_invalid() }
+    }
+
+    const { previousDebtId, amount, occurredOn, paymentMethod, folio, reference, notes } = parsed.data
+    try {
+      const payment = await transactionAs(context.user.id, (tx) =>
+        previousDebts.recordPreviousDebtPayment(tx, context.user, {
+          previousDebtId,
+          amount,
+          occurredOn,
+          folio,
+          paymentMethod,
+          reference: reference || null,
+          notes: notes || null,
+        }),
+      )
+      return { data: payment }
+    } catch (error) {
+      return { error: previousDebtMessage(error, m.treasury_error_previous_debt_payment_failed()) }
+    }
+  })
+
+export const recordPreviousDebtPayment = (input: PreviousDebtPaymentInput) =>
+  recordPreviousDebtPaymentFn({ data: input })
 
 // ---------------------------------------------------------------------------
 // categories

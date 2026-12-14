@@ -7,6 +7,7 @@
 
   "treasury_source_record_fee": "\"Record fee\"",
   "treasury_source_reservations": "\"Presidency\" - \"Reservations\"",
+  "treasury_source_previous_debts": "\"Treasury\" - \"Previous debts\"",
 
   "treasury_actions_for": "Actions for {name}",
   "treasury_update_failed": "Couldn't update",
@@ -113,18 +114,80 @@
   "treasury_fee_months": "Months paid",
   "treasury_search_month": "Search month",
   "treasury_payment_date": "Payment date",
-  "treasury_waive_late_fee": "Waive late fee",
-  "treasury_waive_late_fees": "Waive late fees",
-  "treasury_waive_late_fee_description": [
+  "treasury_late_fee_choices_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Late fee",
+        "countPlural=other": "Late fees"
+      }
+    }
+  ],
+  "treasury_late_fee_choices_description": [
     {
       "declarations": ["input count", "input dueDay", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "1 month is paid after day {dueDay}. Turn this on if the HOA board waived the late fee.",
-        "countPlural=other": "{count} months are paid after day {dueDay}. Tick the ones whose late fee the HOA board waived."
+        "countPlural=one": "1 month is paid after day {dueDay}. Charge its late fee on this receipt, leave it owed if it wasn't paid, or waive it if the HOA board forgave it.",
+        "countPlural=other": "{count} months are paid after day {dueDay}. For each one, charge its late fee on this receipt, leave it owed if it wasn't paid, or waive it if the HOA board forgave it."
       }
     }
   ],
+  "treasury_late_fee_choice_charge": "Charge now",
+  "treasury_late_fee_choice_owed": "Still owed",
+  "treasury_late_fee_choice_waived": "Waive",
+  "treasury_late_fee_choice_all": "All months",
+  "treasury_late_fee_choice_mixed": "Mixed",
+  "treasury_late_fees_owed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "(1 owed)",
+        "countPlural=other": "({count} owed)"
+      }
+    }
+  ],
+  "treasury_waive_late_fee": "Waive late fee",
+  "treasury_unwaive_late_fee": "Undo late fee waiver",
+  "treasury_late_fee_waived": "Late fee waived",
+  "treasury_late_fee_unwaived": "The late fee is owed again",
+  "treasury_late_fee_status_owed": "Late fee owed",
+  "treasury_late_fee_status_waived": "Late fee waived",
+  "treasury_charge_late_fee": "Charge late fee",
+  "treasury_charge_late_fee_description": "The {month} late fee of {house}, which wasn't paid with its fee, on its own receipt.",
+  "treasury_late_fee_charged": "Late fee charged",
+  "treasury_late_fee_charged_description": "{house}: late fee {month}, {amount} - Folio {folio}",
+
+  "treasury_tab_previous_debts": "Previous debts",
+  "treasury_new_previous_debt": "New previous debt",
+  "treasury_new_previous_debt_description": "What a house already owed when the app started being used: the months and the amount the previous board left.",
+  "treasury_edit_previous_debt": "Edit previous debt",
+  "treasury_edit_previous_debt_description": "The house stays; to change it, delete this debt (while it has no payments) and create it again.",
+  "treasury_previous_debt_from": "From",
+  "treasury_previous_debt_to": "To",
+  "treasury_previous_debt_months_description": "Only months before {month}: from then on the app counts the fees.",
+  "treasury_previous_debt_amount_description": "Fees and late fees of those months, all together.",
+  "treasury_previous_debt_created": "Previous debt saved",
+  "treasury_previous_debt_updated": "Previous debt updated",
+  "treasury_previous_debt_deleted": "Previous debt deleted",
+  "treasury_delete_previous_debt_title": "Delete the previous debt of {house}?",
+  "treasury_delete_previous_debt_description": "It has no payments, so it will be removed for good. This can't be undone.",
+  "treasury_previous_debts_empty": "No previous debts.",
+  "treasury_search_previous_debts_hint": "Search by house number",
+  "treasury_column_months": "Months",
+  "treasury_column_owed": "Owed",
+  "treasury_column_paid": "Paid",
+  "treasury_column_remaining": "Left",
+  "treasury_previous_debt_paid_off": "Paid off",
+  "treasury_record_previous_debt_payment": "Record payment",
+  "treasury_record_previous_debt_payment_description": "One receipt of {house} for its previous debt ({months}): part or all of what's left.",
+  "treasury_previous_debt_remaining": "{amount} left",
+  "treasury_previous_debt_payment_recorded": "Payment recorded",
+  "treasury_previous_debt_payment_recorded_description": "{house}: {amount} - Folio {folio}. {remaining} left.",
+  "treasury_previous_debt_payment_paid_off_description": "{house}: {amount} - Folio {folio}. Previous debt paid off.",
+  "treasury_amount_at_most": "Can't be more than {amount}",
   "treasury_fee_notes_description": "Optional. Who paid, agreements, or any remarks.",
   "treasury_period_label": "Period {name}",
   "treasury_fees_of": [
@@ -184,6 +247,9 @@
   "treasury_due_day_required": "Due day is required",
   "treasury_due_day_range": "Between 1 and 28",
   "treasury_ends_after_start": "Must be after the start",
+  "treasury_previous_debt_from_required": "First month is required",
+  "treasury_previous_debt_to_required": "Last month is required",
+  "treasury_previous_debt_months_order": "Must be the first month or later",
 
   "treasury_error_fee_month_taken": "That house already has the fee recorded for one of the selected months",
   "treasury_error_fee_months_taken": "That house already has the fee recorded for {months}",
@@ -211,5 +277,17 @@
   "treasury_error_create_period_failed": "Couldn't create the period, please try again",
   "treasury_error_update_period_failed": "Couldn't update the period, please try again",
   "treasury_error_period_has_transactions": "Can't delete: the period already has transactions recorded",
-  "treasury_error_delete_period_failed": "Couldn't delete the period, please try again"
+  "treasury_error_delete_period_failed": "Couldn't delete the period, please try again",
+  "treasury_error_late_fee_not_owed": "That month already has its late fee, or its period charges none",
+  "treasury_error_charge_late_fee_failed": "Couldn't charge the late fee, please try again",
+  "treasury_error_waive_late_fee_failed": "Couldn't update the late fee, please try again",
+  "treasury_error_previous_debt_overpaid": "A payment can't be more than what's left of the debt, nor the debt less than what's been paid",
+  "treasury_error_previous_debt_has_payments": "Can't delete it: the debt has payments recorded",
+  "treasury_error_previous_debt_taken": "That house already has a previous debt. Edit it instead.",
+  "treasury_error_previous_debt_in_period": "The months must be before {month}: from then on the app counts the fees",
+  "treasury_error_previous_debt_gone": "The previous debt no longer exists",
+  "treasury_error_create_previous_debt_failed": "Couldn't save the previous debt, please try again",
+  "treasury_error_update_previous_debt_failed": "Couldn't update the previous debt, please try again",
+  "treasury_error_delete_previous_debt_failed": "Couldn't delete the previous debt, please try again",
+  "treasury_error_previous_debt_payment_failed": "Couldn't record the payment, please try again"
 }

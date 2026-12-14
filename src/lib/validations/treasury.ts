@@ -15,9 +15,11 @@ export const recordFeePaymentSchema = z
     folio: requiredText(() => m.treasury_folio_required()),
     reference: z.string().trim(),
     notes: z.string().trim(),
-    // The late fee follows the due-day rule; this only lets the treasurer
-    // waive it for some of the late months (when the board forgives it).
+    // The late fee follows the due-day rule; the treasurer can forgive it for
+    // some of the late months (the board's call), or leave it owed when it
+    // wasn't paid with the fee (charged later).
     waivedMonths: z.array(z.iso.date()),
+    owedMonths: z.array(z.iso.date()),
   })
   .refine((data) => data.paymentMethod !== 'transfer' || data.reference.length > 0, {
     path: ['reference'],
@@ -25,6 +27,59 @@ export const recordFeePaymentSchema = z
   })
 
 export type RecordFeePaymentInput = z.infer<typeof recordFeePaymentSchema>
+
+/** The receipt details every payment shares: when, how, and the paper folio. */
+const receiptFields = {
+  occurredOn: z.iso.date({ error: () => m.common_invalid_date() }),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  folio: requiredText(() => m.treasury_folio_required()),
+  reference: z.string().trim(),
+  notes: z.string().trim(),
+}
+
+/** A late fee charged after its fee, on its own receipt. */
+export const chargeLateFeeSchema = z
+  .object({ feeId: z.uuid(), ...receiptFields })
+  .refine((data) => data.paymentMethod !== 'transfer' || data.reference.length > 0, {
+    path: ['reference'],
+    error: () => m.treasury_reference_required(),
+  })
+
+export type ChargeLateFeeInput = z.infer<typeof chargeLateFeeSchema>
+
+/** A house's debt from before the app: months as "YYYY-MM-01". */
+export const previousDebtSchema = z
+  .object({
+    propertyId: z.uuid({ error: () => m.common_select_house() }),
+    fromMonth: z.iso.date({ error: () => m.treasury_previous_debt_from_required() }),
+    toMonth: z.iso.date({ error: () => m.treasury_previous_debt_to_required() }),
+    amount: z
+      .number({ error: () => m.common_amount_required() })
+      .positive({ error: () => m.common_amount_positive() }),
+    notes: z.string().trim(),
+  })
+  .refine((data) => data.toMonth >= data.fromMonth, {
+    path: ['toMonth'],
+    error: () => m.treasury_previous_debt_months_order(),
+  })
+
+export type PreviousDebtInput = z.infer<typeof previousDebtSchema>
+
+/** Part or all of what's left of a previous debt, on one receipt. */
+export const previousDebtPaymentSchema = z
+  .object({
+    previousDebtId: z.uuid(),
+    amount: z
+      .number({ error: () => m.common_amount_required() })
+      .positive({ error: () => m.common_amount_positive() }),
+    ...receiptFields,
+  })
+  .refine((data) => data.paymentMethod !== 'transfer' || data.reference.length > 0, {
+    path: ['reference'],
+    error: () => m.treasury_reference_required(),
+  })
+
+export type PreviousDebtPaymentInput = z.infer<typeof previousDebtPaymentSchema>
 
 /** Any income or expense that is not a monthly fee (those go through recordFeePaymentSchema). */
 export const createTransactionSchema = z
