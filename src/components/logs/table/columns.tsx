@@ -44,7 +44,7 @@ export const logsTableColumns = columnHelper.columns([
 
   columnHelper.accessor((row) => sectionLabel(row.tableName), {
     id: 'section',
-    size: 140,
+    size: 220,
     header: ({ column }) => <DataTableSortableHeader column={column} title={m.logs_section()} />,
     cell: ({ getValue }) => <Badge variant="outline">{getValue()}</Badge>,
   }),
